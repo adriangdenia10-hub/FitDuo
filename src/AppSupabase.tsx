@@ -440,7 +440,89 @@ function Stats({workouts}:{workouts:Workout[]}){
   </div>
 }
 
-function Calendar({workouts}:{workouts:Workout[]}){const days=Array.from({length:30},(_,i)=>i+1);return <div className="page"><h1>Calendario</h1><section className="card calendar"><div className="calendar-grid">{days.map(d=><button key={d} className={d===new Date().getDate()?'today':''}>{d}{workouts.some(w=>new Date(w.date).getDate()===d)&&<i/>}</button>)}</div></section></div>}
+function calendarDateKey(year:number,month:number,day:number){return `${year}-${String(month+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`}
+
+function Calendar({workouts}:{workouts:Workout[]}){
+  const [selectedMonth,setSelectedMonth]=useState(()=>{const today=new Date();return new Date(today.getFullYear(),today.getMonth(),1)})
+  const [view,setView]=useState<'year'|'month'>('year')
+  const workoutCounts=useMemo(()=>{
+    const counts=new Map<string,number>()
+    for(const workout of workouts){
+      if(!workout.completed)continue
+      const date=new Date(workout.date)
+      const key=calendarDateKey(date.getFullYear(),date.getMonth(),date.getDate())
+      counts.set(key,(counts.get(key)??0)+1)
+    }
+    return counts
+  },[workouts])
+  const year=selectedMonth.getFullYear()
+  const month=selectedMonth.getMonth()
+  const today=new Date()
+  const weekDays=['L','M','X','J','V','S','D']
+
+  function monthShape(targetYear:number,targetMonth:number){
+    const firstWeekday=(new Date(targetYear,targetMonth,1).getDay()+6)%7
+    const daysInMonth=new Date(targetYear,targetMonth+1,0).getDate()
+    return {firstWeekday,daysInMonth}
+  }
+
+  function moveMonth(amount:number){setSelectedMonth(current=>new Date(current.getFullYear(),current.getMonth()+amount,1))}
+  function setYear(value:string){
+    const nextYear=Number(value)
+    if(Number.isInteger(nextYear)&&nextYear>=1&&nextYear<=9999)setSelectedMonth(current=>new Date(nextYear,current.getMonth(),1))
+  }
+
+  function miniMonth(targetMonth:number){
+    const shape=monthShape(year,targetMonth)
+    const monthName=new Date(year,targetMonth,1).toLocaleDateString('es-ES',{month:'long'})
+    const total=Array.from({length:shape.daysInMonth},(_,index)=>workoutCounts.get(calendarDateKey(year,targetMonth,index+1))??0).reduce((sum,count)=>sum+count,0)
+    return <section className="calendar-month-card" key={targetMonth}>
+      <button type="button" className="calendar-month-title" onClick={()=>{setSelectedMonth(new Date(year,targetMonth,1));setView('month')}}>{monthName}<span>{total} {total===1?'sesión':'sesiones'}</span></button>
+      <div className="calendar-mini-head">{weekDays.map((day,index)=><b key={`${day}-${index}`}>{day}</b>)}</div>
+      <div className="calendar-mini-grid">
+        {Array.from({length:shape.firstWeekday},(_,index)=><span className="calendar-empty" key={`empty-${index}`}/>) }
+        {Array.from({length:shape.daysInMonth},(_,index)=>{
+          const day=index+1
+          const count=workoutCounts.get(calendarDateKey(year,targetMonth,day))??0
+          return <span className={`calendar-mini-day${count?' has-workout':''}`} key={day} title={`${day} ${monthName}: ${count} ${count===1?'sesión':'sesiones'}`}>{day}</span>
+        })}
+      </div>
+    </section>
+  }
+
+  const shape=monthShape(year,month)
+  const monthName=selectedMonth.toLocaleDateString('es-ES',{month:'long',year:'numeric'})
+  const monthTotal=Array.from({length:shape.daysInMonth},(_,index)=>workoutCounts.get(calendarDateKey(year,month,index+1))??0).reduce((sum,count)=>sum+count,0)
+
+  return <div className="page">
+    <div className="page-heading"><div><span className="eyebrow">Calendario de entrenamientos</span><h1>{view==='year'?`Año ${year}`:monthName}</h1><p>{view==='year'?'Revisa todos los meses y encuentra los días que entrenaste.':`${monthTotal} ${monthTotal===1?'sesión registrada':'sesiones registradas'} en este mes.`}</p></div></div>
+    <section className="card calendar">
+      {view==='year'?<>
+        <div className="calendar-controls"><button type="button" className="secondary-button" aria-label="Año anterior" onClick={()=>setYear(String(year-1))}>‹ Año</button><label>Año<input aria-label="Año del calendario" type="number" min="1" max="9999" value={year} onChange={event=>setYear(event.target.value)}/></label><button type="button" className="secondary-button" aria-label="Año siguiente" onClick={()=>setYear(String(year+1))}>Año ›</button></div>
+        <div className="calendar-year-grid">{Array.from({length:12},(_,targetMonth)=>miniMonth(targetMonth))}</div>
+      </>:<>
+        <div className="calendar-controls calendar-month-controls">
+          <button type="button" className="secondary-button" aria-label="Año anterior" onClick={()=>moveMonth(-12)}>‹ Año</button>
+          <button type="button" className="secondary-button" aria-label="Mes anterior" onClick={()=>moveMonth(-1)}>‹ Mes</button>
+          <input aria-label="Seleccionar mes y año" type="month" value={`${year}-${String(month+1).padStart(2,'0')}`} onChange={event=>{if(event.target.value){const [nextYear,nextMonth]=event.target.value.split('-').map(Number);setSelectedMonth(new Date(nextYear,nextMonth-1,1))}}}/>
+          <button type="button" className="secondary-button" aria-label="Mes siguiente" onClick={()=>moveMonth(1)}>Mes ›</button>
+          <button type="button" className="secondary-button" aria-label="Año siguiente" onClick={()=>moveMonth(12)}>Año ›</button>
+          <button type="button" className="text-button" onClick={()=>setView('year')}>Ver año</button>
+        </div>
+        <div className="calendar-head">{weekDays.map((day,index)=><b key={`${day}-${index}`}>{day}</b>)}</div>
+        <div className="calendar-grid">
+          {Array.from({length:shape.firstWeekday},(_,index)=><span className="calendar-empty" key={`empty-${index}`}/>) }
+          {Array.from({length:shape.daysInMonth},(_,index)=>{
+            const day=index+1
+            const count=workoutCounts.get(calendarDateKey(year,month,day))??0
+            const isToday=year===today.getFullYear()&&month===today.getMonth()&&day===today.getDate()
+            return <button type="button" key={day} className={`calendar-day${isToday?' today':''}${count?' has-workout':''}`} title={`${count} ${count===1?'sesión':'sesiones'}`} aria-label={`${day} de ${monthName}: ${count} ${count===1?'sesión':'sesiones'}`}><span>{day}</span>{count>0&&<i aria-hidden="true"/>}</button>
+          })}
+        </div>
+      </>}
+    </section>
+  </div>
+}
 function ProfilePage({profile,profiles,onSwitch,onSave}:{profile:Profile;profiles:Profile[];onSwitch:(id:string)=>void;onSave:(p:Omit<Profile,'id'|'xp'|'streak'|'createdAt'>,id?:string)=>void}){
   const[name,setName]=useState(profile.name)
   const[avatar,setAvatar]=useState(profile.avatar)
