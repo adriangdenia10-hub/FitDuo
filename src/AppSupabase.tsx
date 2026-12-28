@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { BarChart3, CalendarDays, Dumbbell, Flame, Gift, Home, Medal, Moon, Plus, Settings, Target, Trophy, Users, ShieldCheck } from 'lucide-react'
 import { ResponsiveContainer, AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip } from 'recharts'
 import type { Session } from '@supabase/supabase-js'
@@ -20,14 +20,41 @@ export default function App(){
   const [dark,setDark]=useState(localStorage.getItem('fitduo-theme')==='dark')
   const [session,setSession]=useState<Session|null|undefined>(undefined)
   const [readyUserId,setReadyUserId]=useState('')
+  const [passwordPolicyUserId,setPasswordPolicyUserId]=useState('')
+  const [needsPasswordUpgrade,setNeedsPasswordUpgrade]=useState(false)
   const [syncMessage,setSyncMessage]=useState('Solo en este dispositivo')
 
+  const refresh=useCallback(async(userId?:string)=>{
+    const[allProfiles,allWorkouts]=await Promise.all([db.profiles.toArray(),db.workouts.toArray()])
+    const p=userId?allProfiles.filter(profile=>profile.ownerId===userId):allProfiles
+    const ids=new Set(p.map(profile=>profile.id))
+    const w=allWorkouts.filter(workout=>ids.has(workout.profileId))
+    setProfiles(p)
+    setWorkouts(w)
+    setActiveId(current=>{
+      if(!p.some(profile=>profile.id===current)&&p.length){
+        localStorage.setItem('fitduo-active-profile',p[0].id)
+        return p[0].id
+      }
+      return current
+    })
+  },[])
+
   useEffect(()=>{document.documentElement.dataset.theme=dark?'dark':'light';localStorage.setItem('fitduo-theme',dark?'dark':'light')},[dark])
-  useEffect(()=>{if(!supabase){setSession(null);return}supabase.auth.getSession().then(({data})=>setSession(data.session));const {data}=supabase.auth.onAuthStateChange((_event,s)=>setSession(s));return()=>data.subscription.unsubscribe()},[])
-  useEffect(()=>{void refresh(session?.user.id)},[session?.user.id])
+  useEffect(()=>{if(!supabase)return;let active=true;supabase.auth.getSession().then(({data})=>{if(active)setSession(data.session)});const {data}=supabase.auth.onAuthStateChange((_event,s)=>setSession(s));return()=>{active=false;data.subscription.unsubscribe()}},[])
   useEffect(()=>{
     const userId=session?.user.id
-    if(!userId){setReadyUserId('');return}
+    if(!userId||!supabase)return
+    let active=true
+    void supabase.rpc('needs_password_upgrade').then(({data,error})=>{
+      if(active){setNeedsPasswordUpgrade(Boolean(error)||data===true);setPasswordPolicyUserId(userId)}
+    })
+    return()=>{active=false}
+  },[session?.user.id])
+  useEffect(()=>{void Promise.resolve().then(()=>refresh(session?.user.id))},[session?.user.id,refresh])
+  useEffect(()=>{
+    const userId=session?.user.id
+    if(!userId)return
     let active=true
     const sync=async()=>{
       setSyncMessage('Sincronizando…')
@@ -39,18 +66,19 @@ export default function App(){
     void sync()
     window.addEventListener('online',retry)
     return()=>{active=false;window.removeEventListener('online',retry)}
-  },[session?.user.id,activeId])
+  },[session?.user.id,activeId,refresh])
 
-  async function refresh(userId?:string){const[allProfiles,allWorkouts]=await Promise.all([db.profiles.toArray(),db.workouts.toArray()]);const p=userId?allProfiles.filter(profile=>profile.ownerId===userId):allProfiles;const ids=new Set(p.map(profile=>profile.id));const w=allWorkouts.filter(workout=>ids.has(workout.profileId));setProfiles(p);setWorkouts(w);if(!p.some(profile=>profile.id===activeId)&&p.length){setActiveId(p[0].id);localStorage.setItem('fitduo-active-profile',p[0].id)}}
   async function saveProfile(data:Omit<Profile,'id'|'xp'|'streak'|'createdAt'>,id?:string){const old=profiles.find(p=>p.id===id);const now=new Date().toISOString();const item:Profile={...data,id:id||crypto.randomUUID(),ownerId:session?.user.id??data.ownerId,xp:old?.xp||0,streak:old?.streak||0,createdAt:old?.createdAt||now,updatedAt:now};await db.profiles.put(item);setActiveId(item.id);localStorage.setItem('fitduo-active-profile',item.id);if(item.ownerId){try{await syncUserData(item.ownerId,item.id);setSyncMessage('Sincronizado')}catch{setSyncMessage('Sin conexión; guardado en este dispositivo')}}await refresh(item.ownerId)}
   async function logWorkout(d:Omit<Workout,'id'|'profileId'|'date'|'completed'|'createdAt'>){const p=profiles.find(p=>p.id===activeId)||profiles[0];if(!p)return;const now=new Date().toISOString();const w:Workout={id:crypto.randomUUID(),profileId:p.id,...d,date:now,completed:true,createdAt:now,updatedAt:now};await db.workouts.put(w);await db.profiles.put({...p,xp:p.xp+40,streak:p.streak+1,updatedAt:now});if(p.ownerId){try{await syncUserData(p.ownerId,p.id);setSyncMessage('Sincronizado')}catch{setSyncMessage('Sin conexión; guardado en este dispositivo')}}await refresh(p.ownerId)}
 
   if(isSupabaseConfigured&&session===undefined)return <LoadingScreen />
   if(isSupabaseConfigured&&!session)return <AuthScreen />
+  if(session?.user.id&&passwordPolicyUserId!==session.user.id)return <LoadingScreen />
+  if(session?.user.id&&needsPasswordUpgrade)return <PasswordUpgradeScreen onComplete={()=>{setNeedsPasswordUpgrade(false);setPasswordPolicyUserId(session.user.id)}} />
   if(session?.user.id&&readyUserId!==session.user.id)return <LoadingScreen />
   const active=profiles.find(p=>p.id===activeId)||profiles[0]
   if(!active)return <Onboarding onSave={saveProfile}/>
-  const mine=useMemo(()=>workouts.filter(w=>w.profileId===active.id),[workouts,active.id])
+  const mine=workouts.filter(w=>w.profileId===active.id)
   const nav:[string,typeof Home][]=[['Inicio',Home],['Entrenar',Dumbbell],['Rutinas',Target],['Retos',Trophy],['Duelo',Flame],['Equipo',Users],['Recompensas',Gift],['Estadísticas',BarChart3],['Calendario',CalendarDays],['Mi perfil',Medal],['Configuración',Settings]]
 
   return <div className="app-shell">
@@ -75,7 +103,84 @@ export default function App(){
 }
 
 function LoadingScreen(){return <div className="onboarding"><div className="onboarding-card"><h1>Comprobando acceso</h1></div></div>}
-function AuthScreen(){const[username,setUsername]=useState('');const[pin,setPin]=useState('');const[mode,setMode]=useState<'login'|'signup'>('login');const[error,setError]=useState('');const[loading,setLoading]=useState(false);async function submit(e:React.FormEvent){e.preventDefault();if(!supabase)return;const normalized=username.trim().toLowerCase();if(!/^[a-z0-9_.-]{3,24}$/.test(normalized)){setError('El usuario debe tener entre 3 y 24 letras, números, puntos, guiones o guiones bajos.');return}if(!/^\d{8,12}$/.test(pin)){setError('El PIN debe tener entre 8 y 12 números.');return}setLoading(true);setError('');const email=`${normalized}@login.fitduo.invalid`;try{if(mode==='login'){const{error:authError}=await supabase.auth.signInWithPassword({email,password:pin});if(authError)setError(authError.message)}else{const{data,error:authError}=await supabase.auth.signUp({email,password:pin});if(authError)setError(authError.message);else if(!data.session)setError('En Supabase debes desactivar la confirmación por email para permitir el acceso sin correo.')}}catch{setError('No se pudo conectar. Comprueba la conexión e inténtalo de nuevo.')}finally{setLoading(false)}}return <div className="onboarding"><form className="onboarding-card" onSubmit={submit}><span className="eyebrow">FIT DUO</span><h1>{mode==='login'?'Entrar con usuario':'Crear usuario'}</h1><label>Nombre de usuario<input type="text" required autoCapitalize="none" autoComplete="username" maxLength={24} value={username} onChange={e=>setUsername(e.target.value)} /></label><label>PIN (8 números mínimo)<input type="password" required inputMode="numeric" autoComplete={mode==='login'?'current-password':'new-password'} minLength={8} maxLength={12} value={pin} onChange={e=>setPin(e.target.value)} /></label>{error&&<p className="auth-error">{error}</p>}<button className="primary-button" disabled={loading}>{loading?'Procesando…':mode==='login'?'Entrar':'Crear usuario'}</button><button type="button" className="text-button" onClick={()=>{setMode(mode==='login'?'signup':'login');setError('')}}>{mode==='login'?'Crear usuario':'Ya tengo usuario'}</button></form></div>}
+function PasswordUpgradeScreen({onComplete}:{onComplete:()=>void}){
+  const[password,setPassword]=useState('')
+  const[error,setError]=useState('')
+  const[loading,setLoading]=useState(false)
+  async function submit(event:React.FormEvent){
+    event.preventDefault()
+    if(password.length<12||password.length>64||!/[A-Za-z]/.test(password)||!/[0-9]/.test(password)){
+      setError('La contraseña debe tener entre 12 y 64 caracteres e incluir letras y números.')
+      return
+    }
+    if(!supabase)return
+    setLoading(true)
+    setError('')
+    const update=await supabase.auth.updateUser({password})
+    if(update.error){setError(update.error.message);setLoading(false);return}
+    const marked=await supabase.rpc('mark_password_policy_current')
+    if(marked.error)setError('La contraseña se cambió, pero no se pudo confirmar la actualización. Inténtalo de nuevo.')
+    else onComplete()
+    setLoading(false)
+  }
+  return <div className="onboarding"><form className="onboarding-card" onSubmit={submit}>
+    <span className="eyebrow">Seguridad de la cuenta</span>
+    <h1>Actualiza tu contraseña</h1>
+    <p>Para continuar, usa una contraseña de al menos 12 caracteres con letras y números.</p>
+    <label>Nueva contraseña<input type="password" required minLength={12} maxLength={64} autoComplete="new-password" value={password} onChange={event=>setPassword(event.target.value)} /></label>
+    {error&&<p className="auth-error" role="alert">{error}</p>}
+    <button className="primary-button" disabled={loading}>{loading?'Actualizando…':'Actualizar contraseña'}</button>
+  </form></div>
+}
+function AuthScreen(){
+  const[username,setUsername]=useState('')
+  const[password,setPassword]=useState('')
+  const[mode,setMode]=useState<'login'|'signup'>('login')
+  const[error,setError]=useState('')
+  const[loading,setLoading]=useState(false)
+
+  async function submit(e:React.FormEvent){
+    e.preventDefault()
+    if(!supabase)return
+    const normalized=username.trim().toLowerCase()
+    if(!/^[a-z0-9_.-]{3,24}$/.test(normalized)){
+      setError('El usuario debe tener entre 3 y 24 letras, números, puntos, guiones o guiones bajos.')
+      return
+    }
+    if(mode==='signup'&&(password.length<12||password.length>64||!/[A-Za-z]/.test(password)||!/[0-9]/.test(password))){
+      setError('La contraseña debe tener entre 12 y 64 caracteres e incluir letras y números.')
+      return
+    }
+    setLoading(true)
+    setError('')
+    const email=`${normalized}@login.fitduo.invalid`
+    try{
+      if(mode==='login'){
+        const{error:authError}=await supabase.auth.signInWithPassword({email,password})
+        if(authError)setError('Usuario o contraseña incorrectos.')
+      }else{
+        const{data,error:authError}=await supabase.auth.signUp({email,password})
+        if(authError)setError(authError.message)
+        else if(!data.session)setError('En Supabase debes desactivar la confirmación por email para permitir el acceso sin correo.')
+      }
+    }catch{
+      setError('No se pudo conectar. Comprueba la conexión e inténtalo de nuevo.')
+    }finally{
+      setLoading(false)
+    }
+  }
+
+  return <div className="onboarding"><form className="onboarding-card" onSubmit={submit}>
+    <span className="eyebrow">FIT DUO</span>
+    <h1>{mode==='login'?'Entrar con usuario':'Crear usuario'}</h1>
+    <label>Nombre de usuario<input type="text" required autoCapitalize="none" autoComplete="username" maxLength={24} value={username} onChange={e=>setUsername(e.target.value)} /></label>
+    <label>Contraseña<input type="password" required autoComplete={mode==='login'?'current-password':'new-password'} minLength={mode==='signup'?12:undefined} maxLength={64} value={password} onChange={e=>setPassword(e.target.value)} /></label>
+    {mode==='signup'&&<p>Usa al menos 12 caracteres, con letras y números.</p>}
+    {error&&<p className="auth-error">{error}</p>}
+    <button className="primary-button" disabled={loading}>{loading?'Procesando…':mode==='login'?'Entrar':'Crear usuario'}</button>
+    <button type="button" className="text-button" onClick={()=>{setMode(mode==='login'?'signup':'login');setError('')}}>{mode==='login'?'Crear usuario':'Ya tengo usuario'}</button>
+  </form></div>
+}
 
 function Onboarding({onSave}:{onSave:(p:Omit<Profile,'id'|'xp'|'streak'|'createdAt'>)=>void}){const[name,setName]=useState('');const[avatar,setAvatar]=useState(avatars[0]);const[level,setLevel]=useState<Profile['level']>('Principiante');const[tab,setTab]=useState<'Iconos'|'Ilustrados'|'Fantasía'>('Iconos');const illustrated=Array.from({length:24},(_,i)=>`https://api.dicebear.com/9.x/lorelei/svg?seed=FitDuo-${i+1}`);const fantasy=Array.from({length:24},(_,i)=>`https://api.dicebear.com/9.x/adventurer/svg?seed=Magic-${i+1}`);const list=tab==='Iconos'?avatars:tab==='Ilustrados'?illustrated:fantasy;return <div className="onboarding"><form className="onboarding-card" onSubmit={e=>{e.preventDefault();if(name.trim())onSave({name:name.trim(),avatar,color:'#2563eb',level,location:'Casa',equipment:[],weeklyGoal:3})}}><span className="eyebrow">Configuración inicial</span><h1>Crea tu perfil</h1><label>Nombre<input required value={name} onChange={e=>setName(e.target.value)} /></label><div className="avatar-tabs">{(['Iconos','Ilustrados','Fantasía'] as const).map(t=><button type="button" key={t} className={tab===t?'active':''} onClick={()=>setTab(t)}>{t}</button>)}</div><div className="avatar-grid">{list.map(a=>a.startsWith('http')?<button type="button" key={a} className={avatar===a?'selected':''} onClick={()=>setAvatar(a)}><img src={a} alt="Avatar"/></button>:<button type="button" key={a} className={avatar===a?'selected':''} onClick={()=>setAvatar(a)}>{a}</button>)}</div><label>Nivel<select value={level} onChange={e=>setLevel(e.target.value as Profile['level'])}><option>Principiante</option><option>Explorador</option><option>Aventurero</option><option>Experto</option><option>Élite</option></select></label><button className="primary-button"><Plus size={18}/>Crear perfil</button></form></div>}
 

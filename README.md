@@ -50,7 +50,7 @@ Para instalar la aplicación en un iPhone, sigue estos pasos:
 
 Para habilitar Supabase, copia `.env.example` a `.env.local` y añade la URL y la clave anónima pública de tu proyecto. Aplica todas las migraciones en orden desde el SQL Editor o Supabase CLI. En Authentication > Providers > Email, desactiva la confirmación por email: la app convierte el nombre de usuario en un identificador interno y no solicita ni envía correo real.
 
-El PIN debe tener entre 8 y 12 números. Cada persona debe elegir uno propio y guardarlo: es su credencial para recuperar el acceso en otro dispositivo. Las sesiones se guardan localmente y los cambios pendientes se suben al volver a tener conexión.
+Cada cuenta usa una contraseña de al menos 12 caracteres con letras y números; no se guarda en FitDuo, la gestiona Supabase Auth. No uses la misma contraseña que en otros servicios. En Supabase, configura también una longitud mínima de 12 y activa la protección contra contraseñas filtradas si está disponible. Las sesiones se guardan localmente y los cambios pendientes se suben al volver a tener conexión.
 
 No incluyas la clave `service_role` en el frontend.
 

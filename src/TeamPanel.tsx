@@ -105,8 +105,8 @@ export default function TeamPanel({ profile, userId }: { profile: Profile; userI
       </form>
       <form className="card form-card" onSubmit={event => { event.preventDefault(); void submitGroup('join') }}>
         <h2>Unirme a un grupo</h2>
-        <label>Código de invitación<input value={inviteCode} maxLength={8} autoCapitalize="characters" onChange={event => setInviteCode(event.target.value)} /></label>
-        <button className="primary-button" disabled={busy || inviteCode.trim().length < 8}><Users size={18}/>{busy ? 'Procesando…' : 'Unirme'}</button>
+        <label>Código de invitación<input value={inviteCode} maxLength={24} autoCapitalize="characters" onChange={event => setInviteCode(event.target.value)} /></label>
+        <button className="primary-button" disabled={busy || inviteCode.trim().length < 24}><Users size={18}/>{busy ? 'Procesando…' : 'Unirme'}</button>
       </form>
     </div> : <>
       <section className="card team-card">
