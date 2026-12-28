@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Pause, Play, ShieldCheck, Trash2 } from 'lucide-react'
+import AppUpdater from './AppUpdater'
 
 const DELETE_WORD = 'ELIMINAR'
 
@@ -42,6 +43,7 @@ export function AccountSettings({ enabled, onPause, onDelete }: AccountSettingsP
 
   return <div className="page">
     <div className="page-heading"><div><span className="eyebrow">Preferencias</span><h1>Configuracion</h1></div></div>
+    <AppUpdater />
     <section className="card account-setting-row">
       <div><h2><ShieldCheck size={19}/> Cuenta</h2><p>{enabled?'Pausa temporalmente el acceso sin borrar perfiles ni entrenamientos.':'Conecta y autentica una cuenta para gestionar su estado.'}</p></div>
       <button className="secondary-button" disabled={busy||!enabled} onClick={() => void pause()}><Pause size={17}/>{busy ? 'Procesando...' : 'Pausar cuenta'}</button>

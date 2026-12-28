@@ -85,7 +85,8 @@
   overflow-wrap: anywhere;
 }
 
-.account-setting-row {
+.account-setting-row,
+.app-version-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -94,11 +95,13 @@
   padding: 20px;
 }
 
-.account-setting-row > div {
+.account-setting-row > div,
+.app-version-row > div {
   min-width: 0;
 }
 
-.account-setting-row h2 {
+.account-setting-row h2,
+.app-version-row h2 {
   display: flex;
   align-items: center;
   gap: 9px;
@@ -106,6 +109,7 @@
 }
 
 .account-setting-row p,
+.app-version-row p,
 .paused-account-card p,
 .deletion-dialog p {
   line-height: 1.5;
@@ -461,7 +465,18 @@
     padding: 16px;
   }
 
+  .app-version-row {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 14px;
+    padding: 16px;
+  }
+
   .account-setting-row > button {
+    align-self: flex-start;
+  }
+
+  .app-version-row > button {
     align-self: flex-start;
   }
 
