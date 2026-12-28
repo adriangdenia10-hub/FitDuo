@@ -258,7 +258,7 @@ function AuthScreen(){
       if(mode==='login'){
         const{error:authError}=await supabase.auth.signInWithPassword({email,password})
         if(authError){
-          if(authError.code==='invalid_credentials'){
+          if(authError.status===400){
             const attempts=recordLoginFailure(normalized)
             setError(attempts.blockedUntil>Date.now()?'Demasiados intentos. Prueba de nuevo en 15 min.':`Usuario o contraseña incorrectos. Intentos restantes: ${LOGIN_ATTEMPT_LIMIT-attempts.count}.`)
           }else setError('No se pudo iniciar sesión. Comprueba la conexión e inténtalo de nuevo.')
