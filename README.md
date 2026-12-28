@@ -31,9 +31,10 @@ Para habilitar Supabase en la versión publicada, añade `VITE_SUPABASE_URL` y `
 - Cambio de perfil sin borrar datos.
 - Dashboard personalizado.
 - Registro offline de entrenamientos con XP y racha básica, sincronizados con Supabase al recuperar conexión.
+- Niveles, retos semanales y recompensas progresivas calculadas desde sesiones, tipos, distancia, ritmo y antigüedad.
 - Acceso con usuario y contraseña, sin pedir una dirección de correo real.
 - Pausa reversible de cuenta y borrado permanente de cuenta y datos asociados.
-- Grupos por código de invitación con estadísticas compartidas; las sesiones individuales permanecen privadas.
+- Grupos por código de invitación con estadísticas compartidas; se puede salir y la propiedad se transfiere si hace falta. Las sesiones individuales permanecen privadas.
 - Persistencia con IndexedDB.
 - Calendario, perfil, navegación escritorio/móvil y tema claro/oscuro.
 - PWA instalable con service worker.

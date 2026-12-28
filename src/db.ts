@@ -8,7 +8,7 @@ export type Profile = {
   color: string
   sex?: 'Hombre' | 'Mujer' | 'Prefiero no indicar'
   weightKg?: number
-  level: 'Principiante' | 'Explorador' | 'Aventurero' | 'Élite' | 'Experto'
+  level: 'Principiante' | 'Explorador' | 'Aventurero' | 'Avanzado' | 'Experto' | 'Élite' | 'Leyenda'
   location: 'Casa' | 'Gimnasio'
   equipment: string[]
   weeklyGoal: number

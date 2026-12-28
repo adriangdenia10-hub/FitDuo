@@ -83,6 +83,22 @@ export default function TeamPanel({ profile, userId }: { profile: Profile; userI
     setBusy(false)
   }
 
+  async function leaveGroup() {
+    if (!supabase || !group) return
+    if (!window.confirm('¿Quieres salir de este equipo? Tu perfil y entrenamientos no se borrarán.')) return
+    setBusy(true)
+    setError('')
+    const { error: leaveError } = await supabase.rpc('leave_fitduo_group', { p_group_id: group.id })
+    if (leaveError) {
+      setError('No se pudo salir del equipo. Inténtalo de nuevo.')
+    } else {
+      setGroup(null)
+      setMembers([])
+      await loadGroup()
+    }
+    setBusy(false)
+  }
+
   async function copyInviteCode() {
     if (!group) return
     await navigator.clipboard.writeText(group.invite_code)
@@ -113,6 +129,7 @@ export default function TeamPanel({ profile, userId }: { profile: Profile; userI
       <section className="card team-card">
         <span>Invita a tus amigos</span>
         <div className="invite-row"><strong>{group.invite_code.toUpperCase()}</strong><button className="icon-button" title="Copiar código" aria-label="Copiar código" onClick={() => void copyInviteCode()}>{copied ? <Check size={18}/> : <Copy size={18}/>}</button></div>
+        <button className="secondary-button leave-group-button" disabled={busy} onClick={() => void leaveGroup()}><Users size={16}/>{busy ? 'Procesando…' : 'Salir del equipo'}</button>
       </section>
       <div className="duel-grid">{members.map(member => <article className="duel-card" key={member.profile_id}>
         <ProfileAvatar value={member.avatar} className="avatar" />
