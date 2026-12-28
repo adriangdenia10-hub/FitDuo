@@ -39,7 +39,8 @@ begin
 
   insert into public.fitduo_members(group_id, user_id, profile_id, role)
   values (selected_group.id, auth.uid(), p_profile_id, 'member')
-  on conflict (group_id, user_id) do update set profile_id = excluded.profile_id;
+  on conflict on constraint fitduo_members_pkey
+  do update set profile_id = excluded.profile_id;
 
   return query select selected_group.id, selected_group.name, selected_group.invite_code;
 end;
