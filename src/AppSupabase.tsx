@@ -4,7 +4,7 @@ import { ResponsiveContainer, AreaChart, Area, BarChart, Bar, XAxis, YAxis, Cart
 import type { Session } from '@supabase/supabase-js'
 import { db, type Profile, type UserRoutine, type Workout } from './db'
 import { syncUserData } from './cloudSync'
-import { getLevelForXp, getNewWorkoutXpBonus, levels } from './rewardLogic'
+import { getLevelForXp, getNewWorkoutXpBonus, getWeeklyStreak, levels } from './rewardLogic'
 import { AccountSettings, PausedAccountScreen } from './components/AccountSettings'
 import AvatarPicker from './components/AvatarPicker'
 import ProfileAvatar from './components/ProfileAvatar'
@@ -165,9 +165,10 @@ export default function App(){
     const w:Workout={id:crypto.randomUUID(),profileId:p.id,...d,date:now,completed:true,createdAt:now,updatedAt:now}
     const previous=workouts.filter(workout=>workout.profileId===p.id)
     const xp=p.xp+40+getNewWorkoutXpBonus(previous,w,p.xp)
+    const weeklyStreak=getWeeklyStreak([...previous,w],new Date(now))
     await db.transaction('rw',db.workouts,db.profiles,async()=>{
       await db.workouts.put(w)
-      await db.profiles.put({...p,xp,level:getLevelForXp(xp),streak:p.streak+1,updatedAt:now})
+      await db.profiles.put({...p,xp,level:getLevelForXp(xp),streak:weeklyStreak,updatedAt:now})
     })
     if(p.ownerId){try{await syncUserData(p.ownerId,p.id);setSyncMessage('Sincronizado')}catch{setSyncMessage('Sin conexión; guardado en este dispositivo')}}
     await refresh(p.ownerId)
@@ -327,7 +328,7 @@ function Dashboard({profile,workouts}:{profile:Profile;workouts:Workout[]}){
     <div className="dashboard-grid">
       <section className="card level-card"><div className="level-top"><ProfileAvatar value={profile.avatar} color={profile.color} className="avatar large"/><div><small>Nivel deportivo</small><h2>{profile.level}</h2></div></div><div className="xp-row"><span>{profile.xp.toLocaleString('es-ES')} XP</span><span>{nextLevel?`${nextLevel.minXp.toLocaleString('es-ES')} XP`:'Nivel máximo'}</span></div><div className="progress" role="progressbar" aria-label="Progreso al siguiente nivel" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(levelProgress)}><span style={{width:`${levelProgress}%`}}/></div></section>
       <section className="card stat-card"><small>Esta semana</small><strong>{week.length} / {profile.weeklyGoal}</strong><p>entrenamientos completados</p></section>
-      <section className="card stat-card"><small>Racha actual</small><strong>{profile.streak}</strong><p>sesiones consecutivas</p></section>
+      <section className="card stat-card"><small>Racha semanal</small><strong>{getWeeklyStreak(workouts)}</strong><p>semanas consecutivas con entrenamiento</p></section>
       <section className="card stat-card"><small>Último logro</small><strong>{workouts.length?'¡A entrenar!':'Primer paso'}</strong></section>
     </div>
     <div className="content-grid"><section className="card chart-card"><h2>Actividad semanal</h2><ResponsiveContainer width="100%" height={220}><AreaChart data={data}><CartesianGrid strokeDasharray="3 3" vertical={false}/><XAxis dataKey="day"/><YAxis allowDecimals={false}/><Tooltip/><Area type="monotone" dataKey="sesiones" stroke="#2563eb" fill="#cfe0ff"/></AreaChart></ResponsiveContainer></section><section className="card team-card"><small>FIT DUO</small><h2>Progresáis juntos</h2><p>{profile.name}, tu progreso personal suma al equipo.</p></section></div>

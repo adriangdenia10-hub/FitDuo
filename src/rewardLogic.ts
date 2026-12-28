@@ -71,14 +71,29 @@ function fullMonthsBetween(from: Date, to: Date): number {
   return Math.max(0, months)
 }
 
-function currentStreak(workouts: Workout[], now: Date): number {
-  const days = new Set(completed(workouts).map(workout => workout.date.slice(0, 10)))
-  const cursor = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()))
-  if (!days.has(cursor.toISOString().slice(0, 10))) cursor.setUTCDate(cursor.getUTCDate() - 1)
+function weekId(date: Date): string {
+  const monday = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()))
+  monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7))
+  return monday.toISOString().slice(0, 10)
+}
+
+function previousWeek(week: string): string {
+  const date = new Date(`${week}T00:00:00.000Z`)
+  date.setUTCDate(date.getUTCDate() - 7)
+  return date.toISOString().slice(0, 10)
+}
+
+export function getWeeklyStreak(workouts: Workout[], now = new Date()): number {
+  const activeWeeks = new Set(completed(workouts).map(workout => weekId(new Date(workout.date))))
+  let cursor = weekId(now)
+  // Keep the last streak visible until the current week ends, so there is time
+  // to log this week's workout before the streak resets.
+  if (!activeWeeks.has(cursor)) cursor = previousWeek(cursor)
+
   let streak = 0
-  while (days.has(cursor.toISOString().slice(0, 10))) {
+  while (activeWeeks.has(cursor)) {
     streak += 1
-    cursor.setUTCDate(cursor.getUTCDate() - 1)
+    cursor = previousWeek(cursor)
   }
   return streak
 }
@@ -196,11 +211,12 @@ export function getAchievementProgress(workouts: Workout[], xp: number, now = ne
     ))
   }
 
-  const streak = currentStreak(sessions, now)
-  for (const [target, xpReward] of [[3, 80], [7, 160], [14, 300], [30, 750]] as const) {
+  const streak = getWeeklyStreak(sessions, now)
+  for (const [target, xpReward] of [[1, 50], [2, 80], [4, 150], [8, 300], [12, 450], [26, 900], [52, 1800]] as const) {
     achievements.push(item(
-      `streak-${target}`, `${target} días en racha`, `Entrena en ${target} días consecutivos.`, 'Constancia', '🔥',
-      streak, target, 'días', xpReward,
+      `weekly-streak-${target}`, `${target} ${target === 1 ? 'semana' : 'semanas'} de constancia`,
+      `Completa al menos un entrenamiento por semana durante ${target} ${target === 1 ? 'semana' : 'semanas'} consecutivas.`, 'Constancia', '🔥',
+      streak, target, 'semanas', xpReward,
     ))
   }
 
