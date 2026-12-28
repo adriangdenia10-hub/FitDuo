@@ -395,23 +395,47 @@ function Rewards({profile,workouts}:{profile:Profile;workouts:Workout[]}){const 
 
 function Stats({workouts}:{workouts:Workout[]}){
   const[period,setPeriod]=useState<'Semanal'|'Mensual'|'Histórico'>('Semanal')
-  const filtered=workouts.filter(workout=>workout.completed&&(period==='Histórico'||Date.now()-new Date(workout.date).getTime()<(period==='Mensual'?2592000000:604800000)))
-  const activity=filtered.reduce((acc,workout)=>{
+  const now=new Date()
+  const weekStart=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate()))
+  weekStart.setUTCDate(weekStart.getUTCDate()-((weekStart.getUTCDay()+6)%7))
+  const monthStart=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),1))
+  const nextMonthStart=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()+1,1))
+  const filtered=workouts.filter(workout=>{
+    if(!workout.completed)return false
     const date=new Date(workout.date)
-    const key=period==='Histórico'?date.toLocaleDateString('es-ES',{month:'short',year:'2-digit'}):date.toLocaleDateString('es-ES',{day:'2-digit',month:'2-digit'})
-    acc[key]=(acc[key]||0)+1
-    return acc
-  },{} as Record<string,number>)
-  const data=Object.entries(activity).map(([fecha,sesiones])=>({fecha,sesiones}))
+    if(date>now)return false
+    if(period==='Semanal')return date>=weekStart
+    if(period==='Mensual')return date>=monthStart&&date<nextMonthStart
+    return true
+  })
+  const data=period==='Semanal'
+    ? ['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'].map((day,index)=>{
+        const start=new Date(weekStart)
+        start.setUTCDate(start.getUTCDate()+index)
+        const end=new Date(start)
+        end.setUTCDate(end.getUTCDate()+1)
+        return {periodo:day,sesiones:filtered.filter(workout=>{const date=new Date(workout.date);return date>=start&&date<end}).length}
+      })
+    : period==='Mensual'
+      ? getMonthlyWeeklyActivity(filtered,now).map(item=>({periodo:item.week,sesiones:item.sesiones}))
+      : Object.entries(filtered.reduce((counts,workout)=>{
+          const date=new Date(workout.date)
+          const key=`${date.getUTCFullYear()}-${String(date.getUTCMonth()+1).padStart(2,'0')}`
+          counts[key]=(counts[key]??0)+1
+          return counts
+        },{} as Record<string,number>))
+          .sort(([a],[b])=>a.localeCompare(b))
+          .map(([key,sesiones])=>({periodo:new Date(`${key}-01T00:00:00.000Z`).toLocaleDateString('es-ES',{month:'short',year:'2-digit',timeZone:'UTC'}),sesiones}))
   const types:Workout['type'][]=['Fuerza','Cardio','Movilidad','Recuperación','Deporte']
   const typeData=types.map(tipo=>({tipo,sesiones:filtered.filter(workout=>workout.type===tipo).length}))
+  const activityTitle=period==='Semanal'?'Sesiones por día esta semana':period==='Mensual'?'Sesiones por semana este mes':'Sesiones por mes · histórico'
 
   return <div className="page">
     <div className="page-heading"><div><span className="eyebrow">Estadísticas</span><h1>Tu progreso</h1></div></div>
     <div className="period-filter" role="group" aria-label="Filtrar estadísticas">{(['Semanal','Mensual','Histórico'] as const).map(option=><button type="button" key={option} aria-pressed={period===option} className={period===option?'active':''} onClick={()=>setPeriod(option)}>{option}</button>)}</div>
     <div className="stats-grid">
-      <section className="card chart-card"><h2>Sesiones por período</h2>{data.length?<ResponsiveContainer width="100%" height={240}><AreaChart data={data}><CartesianGrid strokeDasharray="3 3" vertical={false}/><XAxis dataKey="fecha"/><YAxis allowDecimals={false}/><Tooltip/><Area type="monotone" dataKey="sesiones" stroke="#2563eb" fill="#cfe0ff"/></AreaChart></ResponsiveContainer>:<p>No hay sesiones en este período.</p>}</section>
-      <section className="card chart-card"><h2>Sesiones por tipo</h2><ResponsiveContainer width="100%" height={260}><BarChart data={typeData} layout="vertical" margin={{left:8,right:18,top:4,bottom:4}}><CartesianGrid strokeDasharray="3 3"/><XAxis type="number" allowDecimals={false}/><YAxis dataKey="tipo" type="category" width={96} interval={0}/><Tooltip/><Bar dataKey="sesiones" fill="#2563eb" radius={[0,6,6,0]}/></BarChart></ResponsiveContainer></section>
+      <section className="card chart-card"><h2>{activityTitle}</h2><ResponsiveContainer width="100%" height={240}><AreaChart data={data}><CartesianGrid strokeDasharray="3 3" vertical={false}/><XAxis dataKey="periodo"/><YAxis allowDecimals={false}/><Tooltip/><Area type="monotone" dataKey="sesiones" stroke="#2563eb" fill="#cfe0ff"/></AreaChart></ResponsiveContainer></section>
+      <section className="card chart-card"><h2>Sesiones por tipo · {period.toLowerCase()}</h2><ResponsiveContainer width="100%" height={260}><BarChart data={typeData} layout="vertical" margin={{left:8,right:18,top:4,bottom:4}}><CartesianGrid strokeDasharray="3 3"/><XAxis type="number" allowDecimals={false}/><YAxis dataKey="tipo" type="category" width={96} interval={0}/><Tooltip/><Bar dataKey="sesiones" fill="#2563eb" radius={[0,6,6,0]}/></BarChart></ResponsiveContainer></section>
     </div>
   </div>
 }
