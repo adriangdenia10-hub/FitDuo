@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Check, Copy, Users } from 'lucide-react'
+import ProfileAvatar from './components/ProfileAvatar'
 import type { Profile } from './db'
 import { supabase } from './supabase'
 
@@ -114,7 +115,7 @@ export default function TeamPanel({ profile, userId }: { profile: Profile; userI
         <div className="invite-row"><strong>{group.invite_code.toUpperCase()}</strong><button className="icon-button" title="Copiar código" aria-label="Copiar código" onClick={() => void copyInviteCode()}>{copied ? <Check size={18}/> : <Copy size={18}/>}</button></div>
       </section>
       <div className="duel-grid">{members.map(member => <article className="duel-card" key={member.profile_id}>
-        <span className="avatar">{member.avatar}</span>
+        <ProfileAvatar value={member.avatar} className="avatar" />
         <h2>{member.name}</h2>
         <strong>{member.workouts_this_week} / {member.weekly_goal}</strong>
         <p>sesiones esta semana</p>

@@ -1,0 +1,246 @@
+#root {
+  width: 100%;
+  max-width: 1126px;
+  min-width: 0;
+  text-align: left;
+  overflow-x: clip;
+}
+
+.app-shell,
+.main-content,
+.page,
+.card,
+.routine-card,
+.challenge-card,
+.duel-card,
+.reward-card {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.app-shell {
+  width: 100%;
+  min-height: 100svh;
+}
+
+.mobile-menu-toggle {
+  display: none;
+}
+
+.brand-row {
+  display: flex;
+  flex: 0 0 44px;
+  align-items: center;
+  gap: 10px;
+  padding-inline: 8px;
+  color: #182033;
+}
+
+.brand-mark {
+  display: grid;
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border-radius: 10px;
+  background: #2563eb;
+  color: #fff;
+  font-weight: 800;
+}
+
+.brand-row > b {
+  color: #182033;
+}
+
+:root[data-theme="dark"] .brand-row > b {
+  color: #f7f9fd;
+}
+
+.avatar:is(img) {
+  object-fit: cover;
+}
+
+.onboarding {
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 560px);
+}
+
+.onboarding-card {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.onboarding-card input,
+.onboarding-card select,
+.form-card input,
+.form-card select,
+.form-card textarea {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.sync-status {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.page-heading h1,
+.stat-card strong,
+.profile-switcher b,
+.profile-row b {
+  overflow-wrap: anywhere;
+}
+
+.dashboard-grid,
+.content-grid,
+.stats-grid,
+.duel-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (max-width: 900px) {
+  .app-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sidebar {
+    display: flex;
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 70;
+    width: min(292px, 86vw);
+    max-width: calc(100vw - 32px);
+    height: 100vh;
+    height: 100dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-top: calc(18px + env(safe-area-inset-top));
+    padding-bottom: calc(16px + env(safe-area-inset-bottom));
+    transform: translateX(-105%);
+    transition: transform 180ms ease;
+  }
+
+  .sidebar.mobile-open {
+    transform: translateX(0);
+  }
+
+  .mobile-overlay {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    background: rgba(11, 18, 32, .42);
+  }
+
+  .mobile-menu-toggle {
+    display: inline-grid;
+    flex: 0 0 42px;
+    place-items: center;
+    margin-right: auto;
+  }
+
+  .bottom-nav {
+    display: none;
+  }
+
+  .main-content {
+    grid-column: 1;
+    width: 100%;
+  }
+
+  .topbar {
+    height: calc(62px + env(safe-area-inset-top));
+    padding: env(safe-area-inset-top) 14px 0;
+    gap: 8px;
+  }
+
+  .page {
+    width: 100%;
+    padding: 22px 16px calc(32px + env(safe-area-inset-bottom));
+  }
+
+  .onboarding {
+    min-height: 100svh;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding: clamp(16px, 5vw, 28px);
+  }
+
+  .onboarding-card {
+    width: 100%;
+    max-width: 560px;
+    margin-inline: auto;
+    padding: clamp(18px, 5vw, 28px);
+  }
+
+  .dashboard-grid,
+  .content-grid,
+  .stats-grid,
+  .duel-grid,
+  .training-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .level-card {
+    grid-column: auto;
+  }
+
+  .stat-card {
+    min-height: 112px;
+  }
+
+  .form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .page-heading {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+
+  .chart-card {
+    overflow: hidden;
+  }
+}
+
+@media (max-width: 520px) {
+  .page {
+    padding-inline: 14px;
+  }
+
+  .page-heading h1,
+  .onboarding-card h1,
+  .simple-hero h1 {
+    font-size: 26px;
+    line-height: 1.2;
+  }
+
+  .page-heading .primary-button {
+    width: auto;
+    max-width: 100%;
+    padding-inline: 12px;
+    font-size: 13px;
+  }
+
+  .card,
+  .routine-card,
+  .challenge-card,
+  .duel-card,
+  .reward-card {
+    padding: 16px;
+  }
+
+  .onboarding-card {
+    border-radius: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar {
+    transition: none;
+  }
+}
