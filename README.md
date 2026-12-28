@@ -27,10 +27,12 @@ Para habilitar Supabase en la versión publicada, añade `VITE_SUPABASE_URL` y `
 ## Características del MVP
 
 - Asistente inicial y creación de perfiles.
+- Avatares de iconos, ilustrados y femeninos.
 - Cambio de perfil sin borrar datos.
 - Dashboard personalizado.
 - Registro offline de entrenamientos con XP y racha básica, sincronizados con Supabase al recuperar conexión.
-- Acceso con usuario y PIN, sin pedir una dirección de correo real.
+- Acceso con usuario y contraseña, sin pedir una dirección de correo real.
+- Pausa reversible de cuenta y borrado permanente de cuenta y datos asociados.
 - Grupos por código de invitación con estadísticas compartidas; las sesiones individuales permanecen privadas.
 - Persistencia con IndexedDB.
 - Calendario, perfil, navegación escritorio/móvil y tema claro/oscuro.
@@ -51,6 +53,10 @@ Para instalar la aplicación en un iPhone, sigue estos pasos:
 Para habilitar Supabase, copia `.env.example` a `.env.local` y añade la URL y la clave anónima pública de tu proyecto. Aplica todas las migraciones en orden desde el SQL Editor o Supabase CLI. En Authentication > Providers > Email, desactiva la confirmación por email: la app convierte el nombre de usuario en un identificador interno y no solicita ni envía correo real.
 
 Cada cuenta usa una contraseña de al menos 12 caracteres con letras y números; no se guarda en FitDuo, la gestiona Supabase Auth. No uses la misma contraseña que en otros servicios. En Supabase, configura también una longitud mínima de 12 y activa la protección contra contraseñas filtradas si está disponible. Las sesiones se guardan localmente y los cambios pendientes se suben al volver a tener conexión.
+
+El formulario bloquea el nombre de usuario durante 15 minutos después de tres contraseñas incorrectas en ese navegador. Para limitar también las llamadas directas a Supabase, configura **Authentication > Rate Limits > Token refresh** en 3. Supabase comparte ese límite por IP entre inicios de sesión y renovaciones de sesión; si muchos usuarios comparten red, un valor tan bajo puede bloquearlos temporalmente.
+
+La migración 008 añade el estado de pausa a RLS. La función `delete-account` requiere JWT, usa la clave administrativa solo en el runtime de Edge Functions y elimina al usuario autenticado; las claves foráneas borran los datos asociados. Nunca añadas una clave `secret` o `service_role` al frontend, al repo ni a `VITE_*`.
 
 No incluyas la clave `service_role` en el frontend.
 

@@ -4,6 +4,8 @@ import { ResponsiveContainer, AreaChart, Area, BarChart, Bar, XAxis, YAxis, Cart
 import type { Session } from '@supabase/supabase-js'
 import { db, type Profile, type UserRoutine, type Workout } from './db'
 import { syncUserData } from './cloudSync'
+import { AccountSettings, PausedAccountScreen } from './components/AccountSettings'
+import AvatarPicker from './components/AvatarPicker'
 import ProfileAvatar from './components/ProfileAvatar'
 import TeamPanel from './TeamPanel'
 import { routineCatalog } from './routineCatalog'
@@ -12,7 +14,35 @@ import './fitduo.css'
 import './theme.css'
 import './responsive.css'
 
-const avatars=['🏃','🏃‍♀️','🏋️','🏋️‍♀️','🧘','🧘‍♀️','🚴','🚴‍♀️','🥊','🥋','🦸','🦸‍♀️','🧙','🧙‍♀️','👸','🤴','🐯','🐼','🐺','🦊','🐉','🦁','🐵','🐸','🦄','🐰','🐻']
+const LOGIN_ATTEMPT_LIMIT=3
+const LOGIN_WINDOW_MS=15*60*1000
+type LoginAttemptState={count:number;windowStarted:number;blockedUntil:number}
+
+function loginAttemptKey(username:string){return `fitduo-login-attempts:${username.trim().toLowerCase()}`}
+function readLoginAttempts(username:string):LoginAttemptState{
+  try{
+    const saved=localStorage.getItem(loginAttemptKey(username))
+    if(!saved)return{count:0,windowStarted:Date.now(),blockedUntil:0}
+    const value=JSON.parse(saved) as LoginAttemptState
+    if(value.blockedUntil>Date.now())return value
+    if(Date.now()-value.windowStarted>=LOGIN_WINDOW_MS)return{count:0,windowStarted:Date.now(),blockedUntil:0}
+    return value
+  }catch{return{count:0,windowStarted:Date.now(),blockedUntil:0}}
+}
+function recordLoginFailure(username:string):LoginAttemptState{
+  const current=readLoginAttempts(username)
+  const count=current.count+1
+  const next={count,windowStarted:current.windowStarted,blockedUntil:count>=LOGIN_ATTEMPT_LIMIT?Date.now()+LOGIN_WINDOW_MS:0}
+  localStorage.setItem(loginAttemptKey(username),JSON.stringify(next))
+  return next
+}
+function clearLoginFailures(username:string){localStorage.removeItem(loginAttemptKey(username))}
+function isRestrictedPath(pathname:string){
+  return pathname.split('/').some(segment=>{
+    try{return ['admin','usuario'].includes(decodeURIComponent(segment).toLowerCase())}
+    catch{return false}
+  })
+}
 
 export default function App(){
   const [profiles,setProfiles]=useState<Profile[]>([])
@@ -25,6 +55,7 @@ export default function App(){
   const [readyUserId,setReadyUserId]=useState('')
   const [passwordPolicyUserId,setPasswordPolicyUserId]=useState('')
   const [needsPasswordUpgrade,setNeedsPasswordUpgrade]=useState(false)
+  const [accountStatus,setAccountStatus]=useState<{userId:string;paused:boolean;error?:string}|null>(null)
   const [syncMessage,setSyncMessage]=useState('Solo en este dispositivo')
 
   const refresh=useCallback(async(userId?:string)=>{
@@ -54,10 +85,19 @@ export default function App(){
     })
     return()=>{active=false}
   },[session?.user.id])
+  useEffect(()=>{
+    const userId=session?.user.id
+    if(!userId||!supabase)return
+    let active=true
+    void supabase.rpc('is_fitduo_account_paused').then(({data,error})=>{
+      if(active)setAccountStatus({userId,paused:!error&&data===true,error:error?'No se pudo comprobar el estado de la cuenta.':''})
+    })
+    return()=>{active=false}
+  },[session?.user.id])
   useEffect(()=>{void Promise.resolve().then(()=>refresh(session?.user.id))},[session?.user.id,refresh])
   useEffect(()=>{
     const userId=session?.user.id
-    if(!userId)return
+    if(!userId||accountStatus?.userId!==userId||accountStatus.paused||accountStatus.error)return
     let active=true
     const sync=async()=>{
       setSyncMessage('Sincronizando…')
@@ -69,8 +109,52 @@ export default function App(){
     void sync()
     window.addEventListener('online',retry)
     return()=>{active=false;window.removeEventListener('online',retry)}
-  },[session?.user.id,activeId,refresh])
+  },[session?.user.id,activeId,accountStatus,refresh])
 
+  async function pauseAccount(){
+    if(!supabase||!session?.user.id)throw new Error('Authentication required')
+    const{error}=await supabase.rpc('pause_fitduo_account')
+    if(error)throw error
+    setAccountStatus({userId:session.user.id,paused:true})
+  }
+
+  async function resumeAccount(){
+    if(!supabase||!session?.user.id)throw new Error('Authentication required')
+    const{error}=await supabase.rpc('resume_fitduo_account')
+    if(error)throw error
+    setAccountStatus({userId:session.user.id,paused:false})
+  }
+
+  async function deleteAccount(){
+    if(!supabase||!session?.user.id)throw new Error('Authentication required')
+    const userId=session.user.id
+    const loginName=session.user.email?.split('@')[0]
+    const{error}=await supabase.functions.invoke('delete-account')
+    if(error)throw error
+    const profileIds=await db.profiles.where('ownerId').equals(userId).primaryKeys()
+    try{
+      await db.transaction('rw',db.profiles,db.workouts,db.routines,db.weightEntries,db.syncQueue,async()=>{
+        if(profileIds.length){
+          await db.workouts.where('profileId').anyOf(profileIds).delete()
+          await db.routines.where('profileId').anyOf(profileIds).delete()
+          await db.weightEntries.where('profileId').anyOf(profileIds).delete()
+          await db.profiles.where('ownerId').equals(userId).delete()
+        }
+        await db.syncQueue.clear()
+      })
+    }finally{
+      localStorage.removeItem('fitduo-active-profile')
+      if(loginName)clearLoginFailures(loginName)
+      setProfiles([])
+      setWorkouts([])
+      setActiveId('')
+      setReadyUserId('')
+      setAccountStatus(null)
+      await supabase.auth.signOut({scope:'local'})
+    }
+  }
+
+  if(isRestrictedPath(window.location.pathname))return <NotFoundScreen />
   async function saveProfile(data:Omit<Profile,'id'|'xp'|'streak'|'createdAt'>,id?:string){const old=profiles.find(p=>p.id===id);const now=new Date().toISOString();const item:Profile={...data,id:id||crypto.randomUUID(),ownerId:session?.user.id??data.ownerId,xp:old?.xp||0,streak:old?.streak||0,createdAt:old?.createdAt||now,updatedAt:now};await db.profiles.put(item);setActiveId(item.id);localStorage.setItem('fitduo-active-profile',item.id);if(item.ownerId){try{await syncUserData(item.ownerId,item.id);setSyncMessage('Sincronizado')}catch{setSyncMessage('Sin conexión; guardado en este dispositivo')}}await refresh(item.ownerId)}
   async function logWorkout(d:Omit<Workout,'id'|'profileId'|'date'|'completed'|'createdAt'>){const p=profiles.find(p=>p.id===activeId)||profiles[0];if(!p)return;const now=new Date().toISOString();const w:Workout={id:crypto.randomUUID(),profileId:p.id,...d,date:now,completed:true,createdAt:now,updatedAt:now};await db.workouts.put(w);await db.profiles.put({...p,xp:p.xp+40,streak:p.streak+1,updatedAt:now});if(p.ownerId){try{await syncUserData(p.ownerId,p.id);setSyncMessage('Sincronizado')}catch{setSyncMessage('Sin conexión; guardado en este dispositivo')}}await refresh(p.ownerId)}
 
@@ -78,6 +162,9 @@ export default function App(){
   if(isSupabaseConfigured&&!session)return <AuthScreen />
   if(session?.user.id&&passwordPolicyUserId!==session.user.id)return <LoadingScreen />
   if(session?.user.id&&needsPasswordUpgrade)return <PasswordUpgradeScreen onComplete={()=>{setNeedsPasswordUpgrade(false);setPasswordPolicyUserId(session.user.id)}} />
+  if(session?.user.id&&accountStatus?.userId!==session.user.id)return <LoadingScreen />
+  if(session?.user.id&&accountStatus?.paused)return <PausedAccountScreen onResume={resumeAccount} onDelete={deleteAccount}/>
+  if(session?.user.id&&accountStatus?.error)return <AccountStatusError onRetry={()=>window.location.reload()} />
   if(session?.user.id&&readyUserId!==session.user.id)return <LoadingScreen />
   const active=profiles.find(p=>p.id===activeId)||profiles[0]
   if(!active)return <Onboarding onSave={saveProfile}/>
@@ -100,12 +187,14 @@ export default function App(){
       {view==='Estadísticas'&&<Stats workouts={mine}/>}
       {view==='Calendario'&&<Calendar workouts={mine}/>}
       {view==='Mi perfil'&&<ProfilePage profile={active} profiles={profiles} onSwitch={setActiveId} onSave={saveProfile}/>}
-      {view==='Configuración'&&<SettingsPage/>}
+      {view==='Configuración'&&<AccountSettings enabled={Boolean(supabase&&session?.user.id)} onPause={pauseAccount} onDelete={deleteAccount}/>}
     </main>
   </div>
 }
 
 function LoadingScreen(){return <div className="onboarding"><div className="onboarding-card"><h1>Comprobando acceso</h1></div></div>}
+function NotFoundScreen(){return <div className="onboarding"><div className="onboarding-card"><span className="eyebrow">FIT DUO</span><h1>Pagina no encontrada</h1><p>Esta ruta no esta disponible.</p><a className="primary-button" href="./">Volver al inicio</a></div></div>}
+function AccountStatusError({onRetry}:{onRetry:()=>void}){return <div className="onboarding"><div className="onboarding-card"><h1>No se pudo comprobar tu cuenta</h1><p>Por seguridad, tus datos siguen bloqueados hasta verificar el estado de la cuenta.</p><button className="primary-button" onClick={onRetry}>Reintentar</button></div></div>}
 function PasswordUpgradeScreen({onComplete}:{onComplete:()=>void}){
   const[password,setPassword]=useState('')
   const[error,setError]=useState('')
@@ -154,13 +243,26 @@ function AuthScreen(){
       setError('La contraseña debe tener entre 12 y 64 caracteres e incluir letras y números.')
       return
     }
+    if(mode==='login'){
+      const attempts=readLoginAttempts(normalized)
+      if(attempts.blockedUntil>Date.now()){
+        const minutes=Math.max(1,Math.ceil((attempts.blockedUntil-Date.now())/60000))
+        setError(`Demasiados intentos. Prueba de nuevo en ${minutes} min.`)
+        return
+      }
+    }
     setLoading(true)
     setError('')
     const email=`${normalized}@login.fitduo.invalid`
     try{
       if(mode==='login'){
         const{error:authError}=await supabase.auth.signInWithPassword({email,password})
-        if(authError)setError('Usuario o contraseña incorrectos.')
+        if(authError){
+          if(authError.code==='invalid_credentials'){
+            const attempts=recordLoginFailure(normalized)
+            setError(attempts.blockedUntil>Date.now()?'Demasiados intentos. Prueba de nuevo en 15 min.':`Usuario o contraseña incorrectos. Intentos restantes: ${LOGIN_ATTEMPT_LIMIT-attempts.count}.`)
+          }else setError('No se pudo iniciar sesión. Comprueba la conexión e inténtalo de nuevo.')
+        }else clearLoginFailures(normalized)
       }else{
         const{data,error:authError}=await supabase.auth.signUp({email,password})
         if(authError)setError(authError.message)
@@ -185,7 +287,19 @@ function AuthScreen(){
   </form></div>
 }
 
-function Onboarding({onSave}:{onSave:(p:Omit<Profile,'id'|'xp'|'streak'|'createdAt'>)=>void}){const[name,setName]=useState('');const[avatar,setAvatar]=useState(avatars[0]);const[level,setLevel]=useState<Profile['level']>('Principiante');const[tab,setTab]=useState<'Iconos'|'Ilustrados'|'Fantasía'>('Iconos');const illustrated=Array.from({length:24},(_,i)=>`https://api.dicebear.com/9.x/lorelei/svg?seed=FitDuo-${i+1}`);const fantasy=Array.from({length:24},(_,i)=>`https://api.dicebear.com/9.x/adventurer/svg?seed=Magic-${i+1}`);const list=tab==='Iconos'?avatars:tab==='Ilustrados'?illustrated:fantasy;return <div className="onboarding"><form className="onboarding-card" onSubmit={e=>{e.preventDefault();if(name.trim())onSave({name:name.trim(),avatar,color:'#2563eb',level,location:'Casa',equipment:[],weeklyGoal:3})}}><span className="eyebrow">Configuración inicial</span><h1>Crea tu perfil</h1><label>Nombre<input required value={name} onChange={e=>setName(e.target.value)} /></label><div className="avatar-tabs">{(['Iconos','Ilustrados','Fantasía'] as const).map(t=><button type="button" key={t} className={tab===t?'active':''} onClick={()=>setTab(t)}>{t}</button>)}</div><div className="avatar-grid">{list.map(a=>a.startsWith('http')?<button type="button" key={a} className={avatar===a?'selected':''} onClick={()=>setAvatar(a)}><img src={a} alt="Avatar"/></button>:<button type="button" key={a} className={avatar===a?'selected':''} onClick={()=>setAvatar(a)}>{a}</button>)}</div><label>Nivel<select value={level} onChange={e=>setLevel(e.target.value as Profile['level'])}><option>Principiante</option><option>Explorador</option><option>Aventurero</option><option>Experto</option><option>Élite</option></select></label><button className="primary-button"><Plus size={18}/>Crear perfil</button></form></div>}
+function Onboarding({onSave}:{onSave:(p:Omit<Profile,'id'|'xp'|'streak'|'createdAt'>)=>void}){
+  const[name,setName]=useState('')
+  const[avatar,setAvatar]=useState('🏃')
+  const[level,setLevel]=useState<Profile['level']>('Principiante')
+  return <div className="onboarding"><form className="onboarding-card" onSubmit={event=>{event.preventDefault();if(name.trim())onSave({name:name.trim(),avatar,color:'#2563eb',level,location:'Casa',equipment:[],weeklyGoal:3})}}>
+    <span className="eyebrow">Configuración inicial</span>
+    <h1>Crea tu perfil</h1>
+    <label>Nombre<input required value={name} onChange={event=>setName(event.target.value)} /></label>
+    <AvatarPicker value={avatar} onChange={setAvatar}/>
+    <label>Nivel<select value={level} onChange={event=>setLevel(event.target.value as Profile['level'])}><option>Principiante</option><option>Explorador</option><option>Aventurero</option><option>Experto</option><option>Élite</option></select></label>
+    <button className="primary-button"><Plus size={18}/>Crear perfil</button>
+  </form></div>
+}
 
 function Dashboard({profile,workouts}:{profile:Profile;workouts:Workout[]}){
   const week=workouts.filter(w=>Date.now()-new Date(w.date).getTime()<604800000)
@@ -236,6 +350,19 @@ function Rewards({profile,workouts}:{profile:Profile;workouts:Workout[]}){const 
 function Stats({workouts}:{workouts:Workout[]}){const[period,setPeriod]=useState<'Semanal'|'Mensual'|'Histórico'>('Semanal');const filtered=workouts.filter(w=>period==='Histórico'||Date.now()-new Date(w.date).getTime()<(period==='Mensual'?2592000000:604800000));const activity=filtered.reduce((acc,w)=>{const d=new Date(w.date);const key=period==='Histórico'?d.toLocaleDateString('es-ES',{month:'short',year:'2-digit'}):d.toLocaleDateString('es-ES',{day:'2-digit',month:'2-digit'});acc[key]=(acc[key]||0)+1;return acc},{ } as Record<string,number>);const data=Object.entries(activity).map(([fecha,sesiones])=>({fecha,sesiones}));const types=['Fuerza','Cardio','Movilidad','Recuperación','Deporte'].map(tipo=>({tipo,sesiones:filtered.filter(w=>w.type===tipo).length}));return <div className="page"><div className="page-heading"><div><span className="eyebrow">Estadísticas</span><h1>Tu progreso</h1></div></div><div className="period-filter">{(['Semanal','Mensual','Histórico'] as const).map(p=><button key={p} className={period===p?'active':''} onClick={()=>setPeriod(p)}>{p}</button>)}</div><div className="stats-grid"><section className="card chart-card"><h2>Sesiones por período</h2>{data.length?<ResponsiveContainer width="100%" height={240}><AreaChart data={data}><CartesianGrid strokeDasharray="3 3" vertical={false}/><XAxis dataKey="fecha"/><YAxis allowDecimals={false}/><Tooltip/><Area type="monotone" dataKey="sesiones" stroke="#2563eb" fill="#cfe0ff"/></AreaChart></ResponsiveContainer>:<p>No hay sesiones en este período.</p>}</section><section className="card chart-card"><h2>Sesiones por tipo</h2><ResponsiveContainer width="100%" height={240}><BarChart data={types}><CartesianGrid strokeDasharray="3 3" vertical={false}/><XAxis dataKey="tipo"/><YAxis allowDecimals={false}/><Tooltip/><Bar dataKey="sesiones" fill="#2563eb" radius={[6,6,0,0]}/></BarChart></ResponsiveContainer></section></div></div>}
 
 function Calendar({workouts}:{workouts:Workout[]}){const days=Array.from({length:30},(_,i)=>i+1);return <div className="page"><h1>Calendario</h1><section className="card calendar"><div className="calendar-grid">{days.map(d=><button key={d} className={d===new Date().getDate()?'today':''}>{d}{workouts.some(w=>new Date(w.date).getDate()===d)&&<i/>}</button>)}</div></section></div>}
-function ProfilePage({profile,profiles,onSwitch,onSave}:{profile:Profile;profiles:Profile[];onSwitch:(id:string)=>void;onSave:(p:Omit<Profile,'id'|'xp'|'streak'|'createdAt'>,id?:string)=>void}){const[name,setName]=useState(profile.name);const[avatar,setAvatar]=useState(profile.avatar);const[weight,setWeight]=useState(profile.weightKg||0);const[location,setLocation]=useState(profile.location);return <div className="page"><h1>Mi perfil</h1><div className="content-grid"><form className="card form-card" onSubmit={e=>{e.preventDefault();onSave({...profile,name,avatar,weightKg:weight||undefined,location},profile.id)}}><label>Nombre<input value={name} onChange={e=>setName(e.target.value)}/></label><div className="avatar-grid">{avatars.map(a=><button type="button" key={a} className={avatar===a?'selected':''} onClick={()=>setAvatar(a)}>{a}</button>)}</div><div className="form-grid"><label>Lugar<select value={location} onChange={e=>setLocation(e.target.value as Profile['location'])}><option>Casa</option><option>Gimnasio</option></select></label><label>Peso corporal kg<input type="number" step="0.1" value={weight} onChange={e=>setWeight(Number(e.target.value))}/></label></div><button className="primary-button">Guardar cambios</button></form><section className="card"><h2>Perfiles</h2>{profiles.map(p=><button className="profile-row" key={p.id} onClick={()=>onSwitch(p.id)}><ProfileAvatar value={p.avatar} color={p.color} className="avatar"/><b>{p.name}</b></button>)}</section></div></div>}
-function SettingsPage(){return <Simple icon={<Settings/>} title="Configuración" text="Tema claro/oscuro y almacenamiento local activo."/>}
+function ProfilePage({profile,profiles,onSwitch,onSave}:{profile:Profile;profiles:Profile[];onSwitch:(id:string)=>void;onSave:(p:Omit<Profile,'id'|'xp'|'streak'|'createdAt'>,id?:string)=>void}){
+  const[name,setName]=useState(profile.name)
+  const[avatar,setAvatar]=useState(profile.avatar)
+  const[weight,setWeight]=useState(profile.weightKg||0)
+  const[location,setLocation]=useState(profile.location)
+  return <div className="page"><h1>Mi perfil</h1><div className="content-grid">
+    <form className="card form-card" onSubmit={event=>{event.preventDefault();onSave({...profile,name,avatar,weightKg:weight||undefined,location},profile.id)}}>
+      <label>Nombre<input value={name} onChange={event=>setName(event.target.value)}/></label>
+      <AvatarPicker value={avatar} onChange={setAvatar}/>
+      <div className="form-grid"><label>Lugar<select value={location} onChange={event=>setLocation(event.target.value as Profile['location'])}><option>Casa</option><option>Gimnasio</option></select></label><label>Peso corporal kg<input type="number" step="0.1" value={weight} onChange={event=>setWeight(Number(event.target.value))}/></label></div>
+      <button className="primary-button">Guardar cambios</button>
+    </form>
+    <section className="card"><h2>Perfiles</h2>{profiles.map(item=><button className="profile-row" key={item.id} onClick={()=>onSwitch(item.id)}><ProfileAvatar value={item.avatar} color={item.color} className="avatar"/><b>{item.name}</b></button>)}</section>
+  </div></div>
+}
 function Simple({icon,title,text}:{icon:React.ReactNode;title:string;text:string}){return <div className="page"><div className="simple-hero"><span className="simple-icon">{icon}</span><h1>{title}</h1><p>{text}</p></div></div>}
