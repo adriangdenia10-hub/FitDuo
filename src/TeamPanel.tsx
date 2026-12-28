@@ -74,7 +74,7 @@ export default function TeamPanel({ profile, userId }: { profile: Profile; userI
     setError('')
     const result = action === 'create'
       ? await supabase.rpc('create_fitduo_group', { p_name: groupName, p_profile_id: profile.id })
-      : await supabase.rpc('join_fitduo_group', { p_invite_code: inviteCode, p_profile_id: profile.id })
+      : await supabase.rpc('join_fitduo_group', { p_invite_code: normalizeInviteCode(inviteCode), p_profile_id: profile.id })
     if (result.error) setError(result.error.message)
     else {
       setInviteCode('')
@@ -122,8 +122,8 @@ export default function TeamPanel({ profile, userId }: { profile: Profile; userI
       </form>
       <form className="card form-card" onSubmit={event => { event.preventDefault(); void submitGroup('join') }}>
         <h2>Unirme a un grupo</h2>
-        <label>Código de invitación<input value={inviteCode} maxLength={24} autoCapitalize="characters" onChange={event => setInviteCode(event.target.value)} /></label>
-        <button className="primary-button" disabled={busy || inviteCode.trim().length < 24}><Users size={18}/>{busy ? 'Procesando…' : 'Unirme'}</button>
+        <label>Código de invitación<input value={inviteCode} maxLength={32} autoCapitalize="characters" onChange={event => setInviteCode(event.target.value)} /></label>
+        <button className="primary-button" disabled={busy || normalizeInviteCode(inviteCode).length < 8 || normalizeInviteCode(inviteCode).length > 24}><Users size={18}/>{busy ? 'Procesando…' : 'Unirme'}</button>
       </form>
     </div> : <>
       <section className="card team-card">
@@ -141,4 +141,8 @@ export default function TeamPanel({ profile, userId }: { profile: Profile; userI
       <p className="team-privacy">El grupo solo ve estadísticas; los entrenamientos y sus notas siguen siendo privados.</p>
     </>}
   </div>
+}
+
+function normalizeInviteCode(value: string) {
+  return value.trim().replace(/[\s-]/g, '').toUpperCase()
 }
