@@ -246,6 +246,40 @@ export function getWeeklyChallenges(workouts: Workout[], now = new Date()): Prog
   ]
 }
 
+export function getLatestUnlockedAchievement(workouts: Workout[], xp: number, now = new Date()): ProgressItem | undefined {
+  const sessions = completed(workouts).sort((a, b) => a.date.localeCompare(b.date))
+  const seen = new Set<string>()
+  let latest: ProgressItem | undefined
+
+  for (let index = 0; index < sessions.length; index += 1) {
+    const snapshot = sessions.slice(0, index + 1)
+    const snapshotDate = new Date(sessions[index].date)
+    const newlyUnlocked = [
+      ...getAchievementProgress(snapshot, 0, snapshotDate).filter(progress => progress.category !== 'Niveles'),
+      ...getWeeklyChallenges(snapshot, snapshotDate),
+    ]
+    for (const progress of newlyUnlocked) {
+      if (progress.unlocked && !seen.has(progress.id)) {
+        seen.add(progress.id)
+        latest = progress
+      }
+    }
+  }
+
+  const current = [
+    ...getAchievementProgress(sessions, xp, now),
+    ...getWeeklyChallenges(sessions, now),
+  ]
+  for (const progress of current) {
+    if (progress.unlocked && !seen.has(progress.id)) {
+      seen.add(progress.id)
+      latest = progress
+    }
+  }
+
+  return latest
+}
+
 export function getNewWorkoutXpBonus(previous: Workout[], workout: Workout, currentXp: number): number {
   const beforeDate = previous.length
     ? new Date(Math.max(...previous.map(item => new Date(item.date).getTime())))

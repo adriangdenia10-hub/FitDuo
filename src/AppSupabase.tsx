@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { BarChart3, CalendarDays, Dumbbell, Flame, Gift, Home, Medal, Menu, Moon, Plus, Settings, Target, Trophy, Users, ShieldCheck } from 'lucide-react'
 import { ResponsiveContainer, AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip } from 'recharts'
 import type { Session } from '@supabase/supabase-js'
 import { db, type Profile, type UserRoutine, type Workout } from './db'
 import { syncUserData } from './cloudSync'
-import { getLevelForXp, getNewWorkoutXpBonus, getWeeklyStreak, levels } from './rewardLogic'
+import { getLatestUnlockedAchievement, getLevelForXp, getNewWorkoutXpBonus, getWeeklyStreak, levels } from './rewardLogic'
 import { AccountSettings, PausedAccountScreen } from './components/AccountSettings'
 import AvatarPicker from './components/AvatarPicker'
 import ProfileAvatar from './components/ProfileAvatar'
@@ -317,9 +317,36 @@ function Onboarding({onSave}:{onSave:(p:Omit<Profile,'id'|'xp'|'streak'|'created
   </form></div>
 }
 
+function getMonthlyWeeklyActivity(workouts: Workout[], now: Date) {
+  const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1))
+  const nextMonthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1))
+  const firstWeek = new Date(monthStart)
+  firstWeek.setUTCDate(firstWeek.getUTCDate() - ((firstWeek.getUTCDay() + 6) % 7))
+  const lastDay = new Date(nextMonthStart)
+  lastDay.setUTCDate(0)
+  const lastWeek = new Date(lastDay)
+  lastWeek.setUTCDate(lastWeek.getUTCDate() - ((lastWeek.getUTCDay() + 6) % 7))
+
+  const data: { week: string; sesiones: number }[] = []
+  for (const weekStart = new Date(firstWeek); weekStart <= lastWeek; weekStart.setUTCDate(weekStart.getUTCDate() + 7)) {
+    const weekEnd = new Date(weekStart)
+    weekEnd.setUTCDate(weekEnd.getUTCDate() + 7)
+    const sessions = workouts.filter(workout => {
+      const date = new Date(workout.date)
+      return workout.completed && date >= monthStart && date < nextMonthStart && date >= weekStart && date < weekEnd
+    }).length
+    data.push({ week: `Semana ${data.length + 1}`, sesiones: sessions })
+  }
+  return data
+}
+
 function Dashboard({profile,workouts}:{profile:Profile;workouts:Workout[]}){
-  const week=workouts.filter(w=>Date.now()-new Date(w.date).getTime()<604800000)
-  const data=['L','M','X','J','V','S','D'].map((day,i)=>({day,sesiones:week.filter(w=>((new Date(w.date).getDay()+6)%7)===i).length}))
+  const now = new Date()
+  const weekStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()))
+  weekStart.setUTCDate(weekStart.getUTCDate() - ((weekStart.getUTCDay() + 6) % 7))
+  const week=workouts.filter(w=>w.completed&&new Date(w.date)>=weekStart&&new Date(w.date)<=now)
+  const data=getMonthlyWeeklyActivity(workouts,now)
+  const latestAchievement=useMemo(()=>getLatestUnlockedAchievement(workouts,profile.xp),[workouts,profile.xp])
   const nextLevel=levels.find(level=>profile.xp<level.minXp)
   const currentLevelXp=[...levels].reverse().find(level=>profile.xp>=level.minXp)?.minXp??0
   const levelProgress=nextLevel?Math.min(100,Math.max(0,(profile.xp-currentLevelXp)/(nextLevel.minXp-currentLevelXp)*100)):100
@@ -329,9 +356,9 @@ function Dashboard({profile,workouts}:{profile:Profile;workouts:Workout[]}){
       <section className="card level-card"><div className="level-top"><ProfileAvatar value={profile.avatar} color={profile.color} className="avatar large"/><div><small>Nivel deportivo</small><h2>{profile.level}</h2></div></div><div className="xp-row"><span>{profile.xp.toLocaleString('es-ES')} XP</span><span>{nextLevel?`${nextLevel.minXp.toLocaleString('es-ES')} XP`:'Nivel máximo'}</span></div><div className="progress" role="progressbar" aria-label="Progreso al siguiente nivel" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(levelProgress)}><span style={{width:`${levelProgress}%`}}/></div></section>
       <section className="card stat-card"><small>Esta semana</small><strong>{week.length} / {profile.weeklyGoal}</strong><p>entrenamientos completados</p></section>
       <section className="card stat-card"><small>Racha semanal</small><strong>{getWeeklyStreak(workouts)}</strong><p>semanas consecutivas con entrenamiento</p></section>
-      <section className="card stat-card"><small>Último logro</small><strong>{workouts.length?'¡A entrenar!':'Primer paso'}</strong></section>
+      <section className="card stat-card"><small>Último logro</small><strong>{latestAchievement?.title??'Aún no hay logros'}</strong><p>{latestAchievement?`+${latestAchievement.rewardXp} XP · ${latestAchievement.category}`:'Completa entrenamientos para desbloquear recompensas'}</p></section>
     </div>
-    <div className="content-grid"><section className="card chart-card"><h2>Actividad semanal</h2><ResponsiveContainer width="100%" height={220}><AreaChart data={data}><CartesianGrid strokeDasharray="3 3" vertical={false}/><XAxis dataKey="day"/><YAxis allowDecimals={false}/><Tooltip/><Area type="monotone" dataKey="sesiones" stroke="#2563eb" fill="#cfe0ff"/></AreaChart></ResponsiveContainer></section><section className="card team-card"><small>FIT DUO</small><h2>Progresáis juntos</h2><p>{profile.name}, tu progreso personal suma al equipo.</p></section></div>
+    <div className="content-grid"><section className="card chart-card"><h2>Actividad mensual · sesiones por semana</h2><ResponsiveContainer width="100%" height={220}><BarChart data={data}><CartesianGrid strokeDasharray="3 3" vertical={false}/><XAxis dataKey="week"/><YAxis allowDecimals={false}/><Tooltip/><Bar dataKey="sesiones" fill="#2563eb" radius={[6,6,0,0]}/></BarChart></ResponsiveContainer></section><section className="card team-card"><small>FIT DUO</small><h2>Progresáis juntos</h2><p>{profile.name}, tu progreso personal suma al equipo.</p></section></div>
   </div>
 }
 
@@ -366,7 +393,28 @@ function Duel({profiles,workouts}:{profiles:Profile[];workouts:Workout[]}){const
 
 function Rewards({profile,workouts}:{profile:Profile;workouts:Workout[]}){const count=workouts.length;const strength=workouts.filter(w=>w.type==='Fuerza').length;const cardio=workouts.filter(w=>w.type==='Cardio').length;const mobility=workouts.filter(w=>w.type==='Movilidad'||w.type==='Recuperación').length;const types=new Set(workouts.map(w=>w.type)).size;const rewards:any[]=[];const iconList=['🌱','⭐','🏅','⚡','🔥','💪','👟','🧘','🏔️','🏆','💎','🌟','🧭','🎯','🏁','🥇','🛡️','👑','🌈','🚀'];for(let i=1;i<=40;i++)rewards.push({name:`Medalla de actividad ${i}`,icon:iconList[(i-1)%iconList.length],type:'Medalla',unlocked:count>=i,detail:`Completa ${i} sesiones`});for(let i=1;i<=40;i++)rewards.push({name:`Insignia especializada ${i}`,icon:iconList[(i+4)%iconList.length],type:'Insignia',unlocked:i<=10?types>=Math.ceil(i/3):i<=20?strength>=i:i<=30?cardio>=i-20:mobility>=i-30,detail:'Actividad deportiva progresiva'});for(let i=1;i<=40;i++)rewards.push({name:`Cofre virtual ${i}`,icon:i%4===0?'📦':i%3===0?'✨':'🎁',type:'Cofre',unlocked:profile.xp>=i*50,detail:`Acumula ${i*50} XP`});for(let i=1;i<=40;i++)rewards.push({name:`Personaje aventurero ${i}`,icon:['🧙','🦸','🥷','🧝','🤴','👸','🧑‍🚀','🐉','🦊','🐯'][i%10],type:'Personaje',unlocked:count>=i*2,detail:`Completa ${i*2} sesiones`});for(let i=1;i<=40;i++)rewards.push({name:`Accesorio y fondo ${i}`,icon:['🎒','🕶️','⛑️','🥊','🎽','🧢','👟','🧤','🎧','🏅'][i%10],type:i%3===0?'Fondo':i%3===1?'Marco':'Accesorio',unlocked:profile.streak>=i||count>=i*3||profile.level==='Experto'||profile.level==='Élite',detail:'Actividad, racha o nivel'});const unlocked=rewards.filter(r=>r.unlocked).length;return <div className="page"><div className="page-heading"><div><span className="eyebrow">Recompensas</span><h1>Colección</h1><p>{rewards.length} recompensas · {unlocked} desbloqueadas · {profile.xp} XP</p></div></div><div className="rewards-grid">{rewards.map((r,i)=><article key={`reward-${i}`} className={r.unlocked?'reward-card unlocked':'reward-card locked'}><span className="reward-icon">{r.icon}</span><small>{r.type}</small><h2>{r.name}</h2><p>{r.detail}</p><b>{r.unlocked?'Desbloqueada':'Bloqueada'}</b></article>)}</div></div>}
 
-function Stats({workouts}:{workouts:Workout[]}){const[period,setPeriod]=useState<'Semanal'|'Mensual'|'Histórico'>('Semanal');const filtered=workouts.filter(w=>period==='Histórico'||Date.now()-new Date(w.date).getTime()<(period==='Mensual'?2592000000:604800000));const activity=filtered.reduce((acc,w)=>{const d=new Date(w.date);const key=period==='Histórico'?d.toLocaleDateString('es-ES',{month:'short',year:'2-digit'}):d.toLocaleDateString('es-ES',{day:'2-digit',month:'2-digit'});acc[key]=(acc[key]||0)+1;return acc},{ } as Record<string,number>);const data=Object.entries(activity).map(([fecha,sesiones])=>({fecha,sesiones}));const types=['Fuerza','Cardio','Movilidad','Recuperación','Deporte'].map(tipo=>({tipo,sesiones:filtered.filter(w=>w.type===tipo).length}));return <div className="page"><div className="page-heading"><div><span className="eyebrow">Estadísticas</span><h1>Tu progreso</h1></div></div><div className="period-filter" role="group" aria-label="Filtrar estadísticas">{(['Semanal','Mensual','Histórico'] as const).map(p=><button type="button" key={p} aria-pressed={period===p} className={period===p?'active':''} onClick={()=>setPeriod(p)}>{p}</button>)}</div><div className="stats-grid"><section className="card chart-card"><h2>Sesiones por período</h2>{data.length?<ResponsiveContainer width="100%" height={240}><AreaChart data={data}><CartesianGrid strokeDasharray="3 3" vertical={false}/><XAxis dataKey="fecha"/><YAxis allowDecimals={false}/><Tooltip/><Area type="monotone" dataKey="sesiones" stroke="#2563eb" fill="#cfe0ff"/></AreaChart></ResponsiveContainer>:<p>No hay sesiones en este período.</p>}</section><section className="card chart-card"><h2>Sesiones por tipo</h2><ResponsiveContainer width="100%" height={240}><BarChart data={types}><CartesianGrid strokeDasharray="3 3" vertical={false}/><XAxis dataKey="tipo"/><YAxis allowDecimals={false}/><Tooltip/><Bar dataKey="sesiones" fill="#2563eb" radius={[6,6,0,0]}/></BarChart></ResponsiveContainer></section></div></div>}
+function Stats({workouts}:{workouts:Workout[]}){
+  const[period,setPeriod]=useState<'Semanal'|'Mensual'|'Histórico'>('Semanal')
+  const filtered=workouts.filter(workout=>workout.completed&&(period==='Histórico'||Date.now()-new Date(workout.date).getTime()<(period==='Mensual'?2592000000:604800000)))
+  const activity=filtered.reduce((acc,workout)=>{
+    const date=new Date(workout.date)
+    const key=period==='Histórico'?date.toLocaleDateString('es-ES',{month:'short',year:'2-digit'}):date.toLocaleDateString('es-ES',{day:'2-digit',month:'2-digit'})
+    acc[key]=(acc[key]||0)+1
+    return acc
+  },{} as Record<string,number>)
+  const data=Object.entries(activity).map(([fecha,sesiones])=>({fecha,sesiones}))
+  const types:Workout['type'][]=['Fuerza','Cardio','Movilidad','Recuperación','Deporte']
+  const typeData=types.map(tipo=>({tipo,sesiones:filtered.filter(workout=>workout.type===tipo).length}))
+
+  return <div className="page">
+    <div className="page-heading"><div><span className="eyebrow">Estadísticas</span><h1>Tu progreso</h1></div></div>
+    <div className="period-filter" role="group" aria-label="Filtrar estadísticas">{(['Semanal','Mensual','Histórico'] as const).map(option=><button type="button" key={option} aria-pressed={period===option} className={period===option?'active':''} onClick={()=>setPeriod(option)}>{option}</button>)}</div>
+    <div className="stats-grid">
+      <section className="card chart-card"><h2>Sesiones por período</h2>{data.length?<ResponsiveContainer width="100%" height={240}><AreaChart data={data}><CartesianGrid strokeDasharray="3 3" vertical={false}/><XAxis dataKey="fecha"/><YAxis allowDecimals={false}/><Tooltip/><Area type="monotone" dataKey="sesiones" stroke="#2563eb" fill="#cfe0ff"/></AreaChart></ResponsiveContainer>:<p>No hay sesiones en este período.</p>}</section>
+      <section className="card chart-card"><h2>Sesiones por tipo</h2><ResponsiveContainer width="100%" height={260}><BarChart data={typeData} layout="vertical" margin={{left:8,right:18,top:4,bottom:4}}><CartesianGrid strokeDasharray="3 3"/><XAxis type="number" allowDecimals={false}/><YAxis dataKey="tipo" type="category" width={96} interval={0}/><Tooltip/><Bar dataKey="sesiones" fill="#2563eb" radius={[0,6,6,0]}/></BarChart></ResponsiveContainer></section>
+    </div>
+  </div>
+}
 
 function Calendar({workouts}:{workouts:Workout[]}){const days=Array.from({length:30},(_,i)=>i+1);return <div className="page"><h1>Calendario</h1><section className="card calendar"><div className="calendar-grid">{days.map(d=><button key={d} className={d===new Date().getDate()?'today':''}>{d}{workouts.some(w=>new Date(w.date).getDate()===d)&&<i/>}</button>)}</div></section></div>}
 function ProfilePage({profile,profiles,onSwitch,onSave}:{profile:Profile;profiles:Profile[];onSwitch:(id:string)=>void;onSave:(p:Omit<Profile,'id'|'xp'|'streak'|'createdAt'>,id?:string)=>void}){
