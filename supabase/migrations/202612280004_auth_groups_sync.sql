@@ -46,17 +46,28 @@ alter table public.fitduo_groups enable row level security;
 alter table public.fitduo_members enable row level security;
 alter table public.sync_queue enable row level security;
 
-create policy if not exists "profiles_select_own" on public.profiles for select using (user_id=auth.uid());
-create policy if not exists "profiles_write_own" on public.profiles for all using (user_id=auth.uid()) with check (user_id=auth.uid());
-create policy if not exists "workouts_select_own" on public.workouts for select using (exists(select 1 from public.profiles p where p.id=workouts.profile_id and p.user_id=auth.uid()));
-create policy if not exists "workouts_write_own" on public.workouts for all using (exists(select 1 from public.profiles p where p.id=workouts.profile_id and p.user_id=auth.uid())) with check (exists(select 1 from public.profiles p where p.id=workouts.profile_id and p.user_id=auth.uid()));
-create policy if not exists "routines_select_own" on public.routines for select using (exists(select 1 from public.profiles p where p.id=routines.profile_id and p.user_id=auth.uid()));
-create policy if not exists "routines_write_own" on public.routines for all using (exists(select 1 from public.profiles p where p.id=routines.profile_id and p.user_id=auth.uid())) with check (exists(select 1 from public.profiles p where p.id=routines.profile_id and p.user_id=auth.uid()));
-create policy if not exists "weights_select_own" on public.weight_entries for select using (exists(select 1 from public.profiles p where p.id=weight_entries.profile_id and p.user_id=auth.uid()));
-create policy if not exists "weights_write_own" on public.weight_entries for all using (exists(select 1 from public.profiles p where p.id=weight_entries.profile_id and p.user_id=auth.uid())) with check (exists(select 1 from public.profiles p where p.id=weight_entries.profile_id and p.user_id=auth.uid()));
-create policy if not exists "groups_visible_to_members" on public.fitduo_groups for select using (exists(select 1 from public.fitduo_members m where m.group_id=fitduo_groups.id and m.user_id=auth.uid()));
-create policy if not exists "members_visible_to_same_group" on public.fitduo_members for select using (exists(select 1 from public.fitduo_members m where m.group_id=fitduo_members.group_id and m.user_id=auth.uid()));
-create policy if not exists "sync_own_queue" on public.sync_queue for all using (user_id=auth.uid()) with check (user_id=auth.uid());
+drop policy if exists "profiles_select_own" on public.profiles;
+create policy "profiles_select_own" on public.profiles for select using (user_id=auth.uid());
+drop policy if exists "profiles_write_own" on public.profiles;
+create policy "profiles_write_own" on public.profiles for all using (user_id=auth.uid()) with check (user_id=auth.uid());
+drop policy if exists "workouts_select_own" on public.workouts;
+create policy "workouts_select_own" on public.workouts for select using (exists(select 1 from public.profiles p where p.id=workouts.profile_id and p.user_id=auth.uid()));
+drop policy if exists "workouts_write_own" on public.workouts;
+create policy "workouts_write_own" on public.workouts for all using (exists(select 1 from public.profiles p where p.id=workouts.profile_id and p.user_id=auth.uid())) with check (exists(select 1 from public.profiles p where p.id=workouts.profile_id and p.user_id=auth.uid()));
+drop policy if exists "routines_select_own" on public.routines;
+create policy "routines_select_own" on public.routines for select using (exists(select 1 from public.profiles p where p.id=routines.profile_id and p.user_id=auth.uid()));
+drop policy if exists "routines_write_own" on public.routines;
+create policy "routines_write_own" on public.routines for all using (exists(select 1 from public.profiles p where p.id=routines.profile_id and p.user_id=auth.uid())) with check (exists(select 1 from public.profiles p where p.id=routines.profile_id and p.user_id=auth.uid()));
+drop policy if exists "weights_select_own" on public.weight_entries;
+create policy "weights_select_own" on public.weight_entries for select using (exists(select 1 from public.profiles p where p.id=weight_entries.profile_id and p.user_id=auth.uid()));
+drop policy if exists "weights_write_own" on public.weight_entries;
+create policy "weights_write_own" on public.weight_entries for all using (exists(select 1 from public.profiles p where p.id=weight_entries.profile_id and p.user_id=auth.uid())) with check (exists(select 1 from public.profiles p where p.id=weight_entries.profile_id and p.user_id=auth.uid()));
+drop policy if exists "groups_visible_to_members" on public.fitduo_groups;
+create policy "groups_visible_to_members" on public.fitduo_groups for select using (exists(select 1 from public.fitduo_members m where m.group_id=fitduo_groups.id and m.user_id=auth.uid()));
+drop policy if exists "members_visible_to_same_group" on public.fitduo_members;
+create policy "members_visible_to_same_group" on public.fitduo_members for select using (exists(select 1 from public.fitduo_members m where m.group_id=fitduo_members.group_id and m.user_id=auth.uid()));
+drop policy if exists "sync_own_queue" on public.sync_queue;
+create policy "sync_own_queue" on public.sync_queue for all using (user_id=auth.uid()) with check (user_id=auth.uid());
 
 create or replace function public.handle_new_auth_user()
 returns trigger language plpgsql security definer set search_path=public as $$

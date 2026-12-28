@@ -16,14 +16,23 @@ npm run build
 npm run preview
 ```
 
+## Publicar en GitHub Pages
+
+1. Publica el repositorio en GitHub desde VS Code con **Publish to GitHub**.
+2. En GitHub, abre **Settings > Pages** y selecciona **GitHub Actions** como origen.
+3. Cada push a `main` o `master` construirá y publicará la PWA. La URL aparecerá en **Settings > Pages**.
+
+Para habilitar Supabase en la versión publicada, añade `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` como secretos del repositorio en **Settings > Secrets and variables > Actions**. Usa solo la clave pública `anon`; nunca añadas `service_role`.
+
 ## Características del MVP
 
 - Asistente inicial y creación de perfiles.
 - Cambio de perfil sin borrar datos.
 - Dashboard personalizado.
-- Registro offline de entrenamientos con XP y racha básica.
+- Registro offline de entrenamientos con XP y racha básica, sincronizados con Supabase al recuperar conexión.
+- Acceso con usuario y PIN, sin pedir una dirección de correo real.
+- Grupos por código de invitación con estadísticas compartidas; las sesiones individuales permanecen privadas.
 - Persistencia con IndexedDB.
-- Cola local de sincronización preparada.
 - Calendario, perfil, navegación escritorio/móvil y tema claro/oscuro.
 - PWA instalable con service worker.
 
@@ -39,7 +48,9 @@ Para instalar la aplicación en un iPhone, sigue estos pasos:
 
 ## Sincronización remota
 
-El MVP funciona localmente sin claves. Para habilitar Supabase, copia `.env.example` a `.env.local`, añade la URL y la clave anónima públicas de tu proyecto gratuito y aplica las migraciones desde el SQL Editor o Supabase CLI.
+Para habilitar Supabase, copia `.env.example` a `.env.local` y añade la URL y la clave anónima pública de tu proyecto. Aplica todas las migraciones en orden desde el SQL Editor o Supabase CLI. En Authentication > Providers > Email, desactiva la confirmación por email: la app convierte el nombre de usuario en un identificador interno y no solicita ni envía correo real.
+
+El PIN debe tener entre 8 y 12 números. Cada persona debe elegir uno propio y guardarlo: es su credencial para recuperar el acceso en otro dispositivo. Las sesiones se guardan localmente y los cambios pendientes se suben al volver a tener conexión.
 
 No incluyas la clave `service_role` en el frontend.
 

@@ -2,6 +2,7 @@ import Dexie, { type EntityTable } from 'dexie'
 
 export type Profile = {
   id: string
+  ownerId?: string
   name: string
   avatar: string
   color: string
@@ -14,6 +15,7 @@ export type Profile = {
   xp: number
   streak: number
   createdAt: string
+  updatedAt?: string
 }
 
 export type Workout = {
@@ -35,6 +37,7 @@ export type Workout = {
   notes?: string
   completed: boolean
   createdAt: string
+  updatedAt?: string
 }
 
 export type RoutineExercise = {
