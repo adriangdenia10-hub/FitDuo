@@ -27,8 +27,8 @@ export default defineConfig({
         start_url: './',
         icons: [
           { src: 'favicon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
-          { src: 'app-icon-192.png?v=1.1.3', sizes: '192x192', type: 'image/png', purpose: 'any' },
-          { src: 'app-icon-512.png?v=1.1.3', sizes: '512x512', type: 'image/png', purpose: 'any' },
+          { src: 'app-icon-192.png?v=0.2.3', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: 'app-icon-512.png?v=0.2.3', sizes: '512x512', type: 'image/png', purpose: 'any' },
         ],
       },
       workbox: {
