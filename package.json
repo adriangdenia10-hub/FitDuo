@@ -1,7 +1,7 @@
 {
   "name": "fitduo",
   "private": true,
-  "version": "1.1.3",
+  "version": "0.2.3",
   "type": "module",
   "scripts": {
     "dev": "vite",
