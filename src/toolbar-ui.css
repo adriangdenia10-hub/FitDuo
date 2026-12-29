@@ -1,0 +1,51 @@
+.topbar {
+  background: rgba(245, 246, 251, .84) !important;
+  border-color: #e8eaf2 !important;
+  backdrop-filter: blur(18px);
+}
+
+:root[data-theme="dark"] .topbar {
+  background: rgba(16, 17, 27, .88) !important;
+  border-color: #303146 !important;
+}
+
+.sync-status {
+  color: #788096;
+}
+
+.sync-status svg {
+  color: #22a879 !important;
+}
+
+:root[data-theme="dark"] .sync-status {
+  color: #a5a6bb;
+}
+
+.topbar .icon-button,
+.topbar .top-avatar {
+  border-color: #e8eaf2 !important;
+  border-radius: 13px;
+  background: #fff !important;
+  color: #788096 !important;
+  box-shadow: 0 3px 10px rgba(28, 33, 72, .035);
+  transition: transform .18s ease, color .18s ease, border-color .18s ease, box-shadow .18s ease;
+}
+
+:root[data-theme="dark"] .topbar .icon-button,
+:root[data-theme="dark"] .topbar .top-avatar {
+  border-color: #303146 !important;
+  background: #1a1b29 !important;
+  color: #a5a6bb !important;
+}
+
+.topbar .icon-button:hover {
+  border-color: rgba(105, 81, 232, .42) !important;
+  color: #6951e8 !important;
+  box-shadow: 0 6px 16px rgba(105, 81, 232, .12);
+  transform: translateY(-1px);
+}
+
+:root[data-theme="dark"] .topbar .icon-button:hover {
+  border-color: rgba(162, 147, 255, .48) !important;
+  color: #a293ff !important;
+}
