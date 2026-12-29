@@ -656,8 +656,8 @@
 }
 
 .brand-mark {
-  border: 1px solid #e8ddff;
-  background: #f5efff !important;
+  border: 0;
+  background: transparent !important;
   color: transparent !important;
 }
 
@@ -669,7 +669,7 @@
 }
 
 .logo-mark {
-  background: #f5efff !important;
+  background: transparent !important;
   box-shadow: none !important;
 }
 
@@ -682,8 +682,8 @@
 
 :root[data-theme="dark"] .brand-mark,
 :root[data-theme="dark"] .logo-mark {
-  border-color: #4b3481;
-  background: #251a3c !important;
+  border-color: transparent;
+  background: transparent !important;
 }
 
 .team-streak-card {

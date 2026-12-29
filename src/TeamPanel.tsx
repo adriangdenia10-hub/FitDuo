@@ -23,15 +23,7 @@ type TeamChallengeMember = {
   walking_km: number
   running_km: number
 }
-type ChallengePeriod = 'Semanal' | 'Mensual'
-
-function getPeriodRange(period: ChallengePeriod, date: Date) {
-  if (period === 'Mensual') {
-    return {
-      start: new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1)),
-      end: new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 1)),
-    }
-  }
+function getWeekRange(date: Date) {
   const start = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()))
   start.setUTCDate(start.getUTCDate() - ((start.getUTCDay() + 6) % 7))
   const end = new Date(start)
@@ -55,7 +47,6 @@ export default function TeamPanel({ profile, userId, mode }: { profile: Profile;
   const [members, setMembers] = useState<TeamMember[]>([])
   const [challengeMembers, setChallengeMembers] = useState<TeamChallengeMember[]>([])
   const [teamStreak, setTeamStreak] = useState(0)
-  const [period, setPeriod] = useState<ChallengePeriod>('Semanal')
   const [groupName, setGroupName] = useState('FIT DUO')
   const [inviteCode, setInviteCode] = useState('')
   const [error, setError] = useState('')
@@ -63,10 +54,10 @@ export default function TeamPanel({ profile, userId, mode }: { profile: Profile;
   const [busy, setBusy] = useState(false)
   const [copied, setCopied] = useState(false)
   const now = useCurrentDate()
-  const periodRange = getPeriodRange(period, now)
-  const periodStart = periodRange.start.toISOString()
-  const periodEnd = periodRange.end.toISOString()
-  const weekStart = getPeriodRange('Semanal', now).start.toISOString()
+  const weekRange = getWeekRange(now)
+  const periodStart = weekRange.start.toISOString()
+  const periodEnd = weekRange.end.toISOString()
+  const weekStart = periodStart
 
   const loadGroup = useCallback(async () => {
     if (!supabase || !userId) return
@@ -165,25 +156,26 @@ export default function TeamPanel({ profile, userId, mode }: { profile: Profile;
     window.setTimeout(() => setCopied(false), 1600)
   }
 
-  const periodLabel = period === 'Semanal' ? 'esta semana' : 'este mes'
+  const periodLabel = 'esta semana'
   const formatMetric = (value: number) => new Intl.NumberFormat('es-ES', { maximumFractionDigits: 1 }).format(value)
-  const competitiveChallenges = [
+  const allCompetitiveChallenges = [
     { id: 'sessions', title: '¿Quién entrena más?', unit: 'sesiones', value: (member: TeamChallengeMember) => member.sessions },
     { id: 'minutes', title: '¿Quién entrena más tiempo?', unit: 'min', value: (member: TeamChallengeMember) => member.minutes },
     { id: 'walking', title: '¿Quién anda más?', unit: 'km', value: (member: TeamChallengeMember) => member.walking_km },
     { id: 'running', title: '¿Quién corre más?', unit: 'km', value: (member: TeamChallengeMember) => member.running_km },
   ]
-  const cooperativeChallenges = period === 'Semanal'
-    ? [
-        { id: 'sessions', title: 'Tres sesiones entre todos', unit: 'sesiones', goal: 3, value: challengeMembers.reduce((sum, member) => sum + member.sessions, 0) },
-        { id: 'minutes', title: 'Doscientos minutos juntos', unit: 'min', goal: 200, value: challengeMembers.reduce((sum, member) => sum + member.minutes, 0) },
-        { id: 'running', title: 'Diez kilómetros corriendo', unit: 'km', goal: 10, value: challengeMembers.reduce((sum, member) => sum + member.running_km, 0) },
-      ]
-    : [
-        { id: 'sessions', title: 'Doce sesiones entre todos', unit: 'sesiones', goal: 12, value: challengeMembers.reduce((sum, member) => sum + member.sessions, 0) },
-        { id: 'minutes', title: 'Ochocientos minutos juntos', unit: 'min', goal: 800, value: challengeMembers.reduce((sum, member) => sum + member.minutes, 0) },
-        { id: 'running', title: 'Cuarenta kilómetros corriendo', unit: 'km', goal: 40, value: challengeMembers.reduce((sum, member) => sum + member.running_km, 0) },
-      ]
+  const weekCycle = ((Math.floor(Date.parse(weekStart) / 604800000) % 4) + 4) % 4
+  const competitiveRotations = [['sessions', 'minutes'], ['walking', 'running'], ['sessions', 'walking'], ['minutes', 'running']]
+  const competitiveChallenges = competitiveRotations[weekCycle].map(id=>allCompetitiveChallenges.find(challenge=>challenge.id===id)!)
+  const allCooperativeChallenges = [
+    { id: 'sessions-3', title: 'Tres sesiones entre todos', unit: 'sesiones', goal: 3, value: challengeMembers.reduce((sum, member) => sum + member.sessions, 0) },
+    { id: 'minutes-120', title: 'Ciento veinte minutos juntos', unit: 'min', goal: 120, value: challengeMembers.reduce((sum, member) => sum + member.minutes, 0) },
+    { id: 'minutes-180', title: 'Ciento ochenta minutos juntos', unit: 'min', goal: 180, value: challengeMembers.reduce((sum, member) => sum + member.minutes, 0) },
+    { id: 'running-5', title: 'Cinco kilómetros corriendo', unit: 'km', goal: 5, value: challengeMembers.reduce((sum, member) => sum + member.running_km, 0) },
+    { id: 'walking-4', title: 'Cuatro kilómetros andando', unit: 'km', goal: 4, value: challengeMembers.reduce((sum, member) => sum + member.walking_km, 0) },
+  ]
+  const cooperativeRotations = [['sessions-3', 'minutes-120'], ['sessions-3', 'running-5'], ['minutes-180', 'walking-4'], ['sessions-3', 'minutes-120', 'walking-4']]
+  const cooperativeChallenges = cooperativeRotations[weekCycle].map(id=>allCooperativeChallenges.find(challenge=>challenge.id===id)!)
   const activeThisWeek = members.filter(member => member.workouts_this_week > 0)
   const missingThisWeek = members.filter(member => member.workouts_this_week === 0)
   const allMembersTrained = members.length > 0 && missingThisWeek.length === 0
@@ -219,8 +211,7 @@ export default function TeamPanel({ profile, userId, mode }: { profile: Profile;
         <button className="secondary-button leave-group-button" disabled={busy} onClick={() => void leaveGroup()}><Users size={16}/>{busy ? 'Procesando…' : 'Salir del equipo'}</button>
       </section>
       {mode==='Duelo'?<>
-        <div className="period-filter" role="group" aria-label="Período de los duelos">{(['Semanal','Mensual'] as const).map(option=><button type="button" key={option} aria-pressed={period===option} className={period===option?'active':''} onClick={()=>setPeriod(option)}>{option}</button>)}</div>
-        <h2>Retos competitivos · {periodLabel}</h2>
+        <h2>Duelo semanal · retos competitivos</h2>
         <div className="challenge-grid">
           {competitiveChallenges.map(challenge=>{
             const ranking=challengeMembers.map(member=>({member,value:challenge.value(member)})).sort((a,b)=>b.value-a.value)
@@ -236,7 +227,7 @@ export default function TeamPanel({ profile, userId, mode }: { profile: Profile;
                   : `${top.member.name} te va ganando por ${formatMetric(top.value-(second?.value??0))} ${challenge.unit}. ¡Aún puedes remontar!`
             const maxValue=Math.max(1,...ranking.map(item=>item.value))
             return <article className="challenge-card" key={challenge.id}>
-              <div className="challenge-head"><Flame size={18}/><span>Duelo {period.toLowerCase()}</span></div>
+              <div className="challenge-head"><Flame size={18}/><span>Reto que cambia cada semana</span></div>
               <h3>{challenge.title}</h3>
               {ranking.map(({member,value})=><div className="group-score-row" key={member.profile_id}><div><span>{member.name}</span><strong>{formatMetric(value)} {challenge.unit}</strong></div><div className="challenge-progress"><span style={{width:`${value/maxValue*100}%`}}/></div></div>)}
               <p>{message}</p>
