@@ -223,57 +223,115 @@ export function getAchievementProgress(workouts: Workout[], xp: number, now = ne
   return achievements
 }
 
-export function getWeeklyChallenges(workouts: Workout[], now = new Date()): ProgressItem[] {
-  const monday = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()))
-  const weekday = (monday.getUTCDay() + 6) % 7
-  monday.setUTCDate(monday.getUTCDate() - weekday)
-  const weekId = monday.toISOString().slice(0, 10)
-  const nextMonday = new Date(monday)
-  nextMonday.setUTCDate(nextMonday.getUTCDate() + 7)
-  const weekWorkouts = completed(workouts).filter(workout => {
-    const date = new Date(workout.date)
-    return date >= monday && date < nextMonday
-  })
-  const types = new Set(weekWorkouts.map(workout => workout.type)).size
-  const strength = weekWorkouts.filter(workout => workout.type === 'Fuerza').length
-  const cardio = weekWorkouts.filter(workout => workout.type === 'Cardio').length
-  const distance = weekWorkouts.reduce((total, workout) => total + (workout.distanceKm ?? 0), 0)
-  const minutes = weekWorkouts.reduce((total, workout) => total + workout.durationMinutes, 0)
-
-  return [
-    item(`weekly-${weekId}-3`, 'Calienta motores', 'Registra 3 sesiones esta semana.', 'Semanal', '⚡', weekWorkouts.length, 3, 'sesiones', 120),
-    item(`weekly-${weekId}-5`, 'Semana imparable', 'Registra 5 sesiones esta semana.', 'Semanal', '🚀', weekWorkouts.length, 5, 'sesiones', 220),
-    item(`weekly-${weekId}-strength`, 'Fuerza constante', 'Completa 2 sesiones de fuerza.', 'Semanal', '💪', strength, 2, 'sesiones', 150),
-    item(`weekly-${weekId}-cardio`, 'Pulso activo', 'Completa 2 sesiones de cardio.', 'Semanal', '🏃', cardio, 2, 'sesiones', 150),
-    item(`weekly-${weekId}-variety`, 'Cambia de ritmo', 'Entrena 3 tipos diferentes.', 'Semanal', '🌈', types, 3, 'tipos', 180),
-    item(`weekly-${weekId}-distance`, 'Kilómetros de sobra', 'Acumula 10 km esta semana.', 'Semanal', '🗺️', distance, 10, 'km', 180),
-    item(`weekly-${weekId}-minutes`, 'Una hora para ti', 'Entrena 180 minutos esta semana.', 'Semanal', '⏱️', minutes, 180, 'min', 180),
-  ]
+type PeriodChallengeCandidate = {
+  key: string
+  title: string
+  icon: string
+  current: number
+  target: number
+  unit: string
 }
 
-export function getMonthlyChallenges(workouts: Workout[], now = new Date()): ProgressItem[] {
-  const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1))
-  const nextMonthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1))
-  const monthId = monthStart.toISOString().slice(0, 7)
-  const monthWorkouts = completed(workouts).filter(workout => {
+export function getWeeklyChallenges(workouts: Workout[], now = new Date(), weeklyGoal = 3, level: Profile['level'] = 'Principiante'): ProgressItem[] {
+  const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()))
+  start.setUTCDate(start.getUTCDate() - ((start.getUTCDay() + 6) % 7))
+  const end = new Date(start)
+  end.setUTCDate(end.getUTCDate() + 7)
+  const historyStart = new Date(start)
+  historyStart.setUTCDate(historyStart.getUTCDate() - 28)
+  const periodWorkouts = completed(workouts).filter(workout => {
     const date = new Date(workout.date)
-    return date >= monthStart && date < nextMonthStart
+    return date >= start && date < end
   })
-  const types = new Set(monthWorkouts.map(workout => workout.type)).size
-  const strength = monthWorkouts.filter(workout => workout.type === 'Fuerza').length
-  const cardio = monthWorkouts.filter(workout => workout.type === 'Cardio').length
-  const distance = monthWorkouts.reduce((total, workout) => total + (workout.distanceKm ?? 0), 0)
-  const minutes = monthWorkouts.reduce((total, workout) => total + workout.durationMinutes, 0)
-
-  return [
-    item(`monthly-${monthId}-12`, 'Doce sesiones', 'Registra 12 sesiones durante este mes.', 'Mensual', '⚡', monthWorkouts.length, 12, 'sesiones', 300),
-    item(`monthly-${monthId}-20`, 'Veinte sesiones', 'Alcanza 20 sesiones antes de acabar el mes.', 'Mensual', '🚀', monthWorkouts.length, 20, 'sesiones', 500),
-    item(`monthly-${monthId}-strength`, 'Fuerza del mes', 'Completa 8 sesiones de fuerza este mes.', 'Mensual', '💪', strength, 8, 'sesiones', 300),
-    item(`monthly-${monthId}-cardio`, 'Cardio constante', 'Completa 8 sesiones de cardio este mes.', 'Mensual', '🏃', cardio, 8, 'sesiones', 300),
-    item(`monthly-${monthId}-variety`, 'Mes todoterreno', 'Entrena 4 tipos diferentes este mes.', 'Mensual', '🌈', types, 4, 'tipos', 350),
-    item(`monthly-${monthId}-distance`, 'Kilómetros del mes', 'Acumula 40 km en tus entrenamientos este mes.', 'Mensual', '🗺️', distance, 40, 'km', 350),
-    item(`monthly-${monthId}-minutes`, 'Doce horas activas', 'Entrena 720 minutos durante este mes.', 'Mensual', '⏱️', minutes, 720, 'min', 350),
+  const history = completed(workouts).filter(workout => {
+    const date = new Date(workout.date)
+    return date >= historyStart && date < start
+  })
+  const periodId = start.toISOString().slice(0, 10)
+  const avg = (select: (list: Workout[]) => number, floor: number) => Math.max(floor, Math.ceil(select(history) / 4))
+  const levelFloor = level === 'Principiante' ? 1 : level === 'Explorador' ? 1 : level === 'Aventurero' ? 2 : 2
+  const candidates: PeriodChallengeCandidate[] = [
+    { key: 'sessions', title: 'Ritmo constante', icon: '⚡', current: periodWorkouts.length, target: avg(list => list.length, Math.max(2, weeklyGoal)), unit: 'sesiones' },
+    { key: 'strength', title: 'Fuerza en marcha', icon: '💪', current: periodWorkouts.filter(workout => workout.type === 'Fuerza').length, target: avg(list => list.filter(workout => workout.type === 'Fuerza').length, Math.max(levelFloor, Math.ceil(weeklyGoal * 0.4))), unit: 'sesiones de fuerza' },
+    { key: 'cardio', title: 'Pulso activo', icon: '🏃', current: periodWorkouts.filter(workout => workout.type === 'Cardio').length, target: avg(list => list.filter(workout => workout.type === 'Cardio').length, levelFloor), unit: 'sesiones de cardio' },
+    { key: 'walking', title: 'Kilómetros a pie', icon: '👟', current: sumDistance(periodWorkouts.filter(isWalking)), target: avg(list => sumDistance(list.filter(isWalking)), 2), unit: 'km andando' },
+    { key: 'running', title: 'A correr', icon: '🏁', current: sumDistance(periodWorkouts.filter(isRunning)), target: avg(list => sumDistance(list.filter(isRunning)), 1), unit: 'km corriendo' },
+    { key: 'distance', title: 'Explora más lejos', icon: '🗺️', current: sumDistance(periodWorkouts), target: avg(sumDistance, 3), unit: 'km totales' },
+    { key: 'minutes', title: 'Tiempo para ti', icon: '⏱️', current: sumMinutes(periodWorkouts), target: avg(sumMinutes, 90), unit: 'minutos' },
+    { key: 'variety', title: 'Semana variada', icon: '🌈', current: new Set(periodWorkouts.map(workout => workout.type)).size, target: Math.min(3, Math.max(2, new Set(history.map(workout => workout.type)).size)), unit: 'tipos de sesión' },
+    { key: 'long-session', title: 'Sesiones completas', icon: '🎯', current: periodWorkouts.filter(workout => workout.durationMinutes >= 45).length, target: avg(list => list.filter(workout => workout.durationMinutes >= 45).length, 1), unit: 'sesiones de 45 min' },
+    { key: 'outdoor', title: 'Entrena al aire libre', icon: '🌤️', current: periodWorkouts.filter(workout => workout.location === 'Exterior').length, target: avg(list => list.filter(workout => workout.location === 'Exterior').length, 1), unit: 'sesiones exteriores' },
+    { key: 'strength-minutes', title: 'Tiempo de fuerza', icon: '🏋️', current: sumMinutes(periodWorkouts.filter(workout => workout.type === 'Fuerza')), target: avg(list => sumMinutes(list.filter(workout => workout.type === 'Fuerza')), 45), unit: 'minutos de fuerza' },
+    { key: 'cardio-distance', title: 'Cardio en kilómetros', icon: '🚴', current: sumDistance(periodWorkouts.filter(workout => workout.type === 'Cardio')), target: avg(list => sumDistance(list.filter(workout => workout.type === 'Cardio')), 2), unit: 'km de cardio' },
   ]
+  return makePeriodChallenges(candidates, 'weekly', periodId, 'Semanal', 150)
+}
+
+export function getMonthlyChallenges(workouts: Workout[], now = new Date(), weeklyGoal = 3, level: Profile['level'] = 'Principiante'): ProgressItem[] {
+  const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1))
+  const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1))
+  const historyStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1))
+  const periodWorkouts = completed(workouts).filter(workout => {
+    const date = new Date(workout.date)
+    return date >= start && date < end
+  })
+  const history = completed(workouts).filter(workout => {
+    const date = new Date(workout.date)
+    return date >= historyStart && date < start
+  })
+  const periodId = start.toISOString().slice(0, 7)
+  const avg = (select: (list: Workout[]) => number, floor: number) => Math.max(floor, Math.ceil(select(history)))
+  const levelFactor = level === 'Principiante' ? 1 : level === 'Explorador' ? 1.15 : 1.3
+  const activeWeeks = new Set(periodWorkouts.map(workout => weekId(new Date(workout.date)))).size
+  const candidates: PeriodChallengeCandidate[] = [
+    { key: 'sessions', title: 'Mes en movimiento', icon: '⚡', current: periodWorkouts.length, target: avg(list => list.length, Math.ceil(weeklyGoal * 4 * levelFactor)), unit: 'sesiones' },
+    { key: 'strength', title: 'Fuerza del mes', icon: '💪', current: periodWorkouts.filter(workout => workout.type === 'Fuerza').length, target: avg(list => list.filter(workout => workout.type === 'Fuerza').length, Math.max(4, Math.ceil(weeklyGoal * 1.6 * levelFactor))), unit: 'sesiones de fuerza' },
+    { key: 'cardio', title: 'Cardio constante', icon: '🏃', current: periodWorkouts.filter(workout => workout.type === 'Cardio').length, target: avg(list => list.filter(workout => workout.type === 'Cardio').length, Math.max(4, Math.ceil(weeklyGoal * 1.3 * levelFactor))), unit: 'sesiones de cardio' },
+    { key: 'walking', title: 'Rutas a pie', icon: '👟', current: sumDistance(periodWorkouts.filter(isWalking)), target: avg(list => sumDistance(list.filter(isWalking)), 8), unit: 'km andando' },
+    { key: 'running', title: 'Kilómetros corriendo', icon: '🏁', current: sumDistance(periodWorkouts.filter(isRunning)), target: avg(list => sumDistance(list.filter(isRunning)), 5), unit: 'km corriendo' },
+    { key: 'distance', title: 'Exploración mensual', icon: '🗺️', current: sumDistance(periodWorkouts), target: avg(sumDistance, 12), unit: 'km totales' },
+    { key: 'minutes', title: 'Horas activas', icon: '⏱️', current: sumMinutes(periodWorkouts), target: avg(sumMinutes, 360), unit: 'minutos' },
+    { key: 'variety', title: 'Mes todoterreno', icon: '🌈', current: new Set(periodWorkouts.map(workout => workout.type)).size, target: Math.min(4, Math.max(3, new Set(history.map(workout => workout.type)).size)), unit: 'tipos de sesión' },
+    { key: 'active-weeks', title: 'Cada semana cuenta', icon: '📅', current: activeWeeks, target: Math.min(5, Math.max(3, new Set(history.map(workout => weekId(new Date(workout.date)))).size)), unit: 'semanas activas' },
+    { key: 'outdoor', title: 'Aire libre', icon: '🌤️', current: periodWorkouts.filter(workout => workout.location === 'Exterior').length, target: avg(list => list.filter(workout => workout.location === 'Exterior').length, 3), unit: 'sesiones exteriores' },
+    { key: 'strength-minutes', title: 'Tiempo de fuerza', icon: '🏋️', current: sumMinutes(periodWorkouts.filter(workout => workout.type === 'Fuerza')), target: avg(list => sumMinutes(list.filter(workout => workout.type === 'Fuerza')), 180), unit: 'minutos de fuerza' },
+    { key: 'cardio-distance', title: 'Cardio en kilómetros', icon: '🚴', current: sumDistance(periodWorkouts.filter(workout => workout.type === 'Cardio')), target: avg(list => sumDistance(list.filter(workout => workout.type === 'Cardio')), 8), unit: 'km de cardio' },
+  ]
+  return makePeriodChallenges(candidates, 'monthly', periodId, 'Mensual', 300)
+}
+
+function makePeriodChallenges(candidates: PeriodChallengeCandidate[], prefix: string, periodId: string, category: string, rewardXp: number): ProgressItem[] {
+  const index = category === 'Semanal'
+    ? Math.floor(Date.parse(`${periodId}T00:00:00.000Z`) / 604800000)
+    : Number(periodId.slice(0, 4)) * 12 + Number(periodId.slice(5, 7)) - 1
+  const ranked = [...candidates].sort((a, b) => challengeHash(`${prefix}:${a.key}`) - challengeHash(`${prefix}:${b.key}`))
+  const first = ((index * 3) % ranked.length + ranked.length) % ranked.length
+  const selected = [0, 1, 2].map(offset => ranked[(first + offset) % ranked.length])
+  return selected.map(candidate => item(
+    `${prefix}-${periodId}-${candidate.key}`,
+    candidate.title,
+    `Objetivo adaptado a tu actividad reciente: ${candidate.target} ${candidate.unit} ${category === 'Semanal' ? 'esta semana' : 'este mes'}.`,
+    category,
+    candidate.icon,
+    candidate.current,
+    candidate.target,
+    candidate.unit,
+    rewardXp,
+  ))
+}
+
+function challengeHash(value: string): number {
+  let result = 2166136261
+  for (let index = 0; index < value.length; index += 1) result = Math.imul(result ^ value.charCodeAt(index), 16777619)
+  return result >>> 0
+}
+
+function sumDistance(workouts: Workout[]): number {
+  return workouts.reduce((total, workout) => total + (workout.distanceKm ?? 0), 0)
+}
+
+function sumMinutes(workouts: Workout[]): number {
+  return workouts.reduce((total, workout) => total + workout.durationMinutes, 0)
 }
 
 export function getLatestUnlockedAchievement(workouts: Workout[], xp: number, now = new Date()): ProgressItem | undefined {

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Check, Target, Trophy } from 'lucide-react'
 import { getAchievementProgress, getMonthlyChallenges, getWeeklyChallenges, type ProgressItem } from '../rewardLogic'
-import type { Workout } from '../db'
+import type { Profile, Workout } from '../db'
 
 const rewardFilters = ['Todas', 'Niveles', 'Sesiones', 'Especialidades', 'Distancia', 'Ritmo', 'Constancia']
 const challengeFilters = ['Todos', 'Pendientes', 'Completados']
@@ -54,11 +54,13 @@ export function RewardsProgress({ workouts, xp }: { workouts: Workout[]; xp: num
   </div>
 }
 
-export function ChallengesProgress({ workouts }: { workouts: Workout[] }) {
+export function ChallengesProgress({ workouts, profile }: { workouts: Workout[]; profile: Pick<Profile, 'weeklyGoal' | 'level'> }) {
   const [filter, setFilter] = useState('Todos')
   const [period, setPeriod] = useState<'Semanal' | 'Mensual'>('Semanal')
   const now = useCurrentDate()
-  const progress = period === 'Semanal' ? getWeeklyChallenges(workouts, now) : getMonthlyChallenges(workouts, now)
+  const progress = period === 'Semanal'
+    ? getWeeklyChallenges(workouts, now, profile.weeklyGoal, profile.level)
+    : getMonthlyChallenges(workouts, now, profile.weeklyGoal, profile.level)
   const completed = progress.filter(item => item.unlocked).length
   const visible = progress.filter(item => filter === 'Todos' || (filter === 'Completados' ? item.unlocked : !item.unlocked))
   const periodTitle = period === 'Semanal' ? 'Esta semana' : now.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' })
