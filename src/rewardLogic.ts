@@ -228,7 +228,12 @@ export function getWeeklyChallenges(workouts: Workout[], now = new Date()): Prog
   const weekday = (monday.getUTCDay() + 6) % 7
   monday.setUTCDate(monday.getUTCDate() - weekday)
   const weekId = monday.toISOString().slice(0, 10)
-  const weekWorkouts = completed(workouts).filter(workout => workout.date >= monday.toISOString())
+  const nextMonday = new Date(monday)
+  nextMonday.setUTCDate(nextMonday.getUTCDate() + 7)
+  const weekWorkouts = completed(workouts).filter(workout => {
+    const date = new Date(workout.date)
+    return date >= monday && date < nextMonday
+  })
   const types = new Set(weekWorkouts.map(workout => workout.type)).size
   const strength = weekWorkouts.filter(workout => workout.type === 'Fuerza').length
   const cardio = weekWorkouts.filter(workout => workout.type === 'Cardio').length
@@ -243,6 +248,31 @@ export function getWeeklyChallenges(workouts: Workout[], now = new Date()): Prog
     item(`weekly-${weekId}-variety`, 'Cambia de ritmo', 'Entrena 3 tipos diferentes.', 'Semanal', '🌈', types, 3, 'tipos', 180),
     item(`weekly-${weekId}-distance`, 'Kilómetros de sobra', 'Acumula 10 km esta semana.', 'Semanal', '🗺️', distance, 10, 'km', 180),
     item(`weekly-${weekId}-minutes`, 'Una hora para ti', 'Entrena 180 minutos esta semana.', 'Semanal', '⏱️', minutes, 180, 'min', 180),
+  ]
+}
+
+export function getMonthlyChallenges(workouts: Workout[], now = new Date()): ProgressItem[] {
+  const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1))
+  const nextMonthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1))
+  const monthId = monthStart.toISOString().slice(0, 7)
+  const monthWorkouts = completed(workouts).filter(workout => {
+    const date = new Date(workout.date)
+    return date >= monthStart && date < nextMonthStart
+  })
+  const types = new Set(monthWorkouts.map(workout => workout.type)).size
+  const strength = monthWorkouts.filter(workout => workout.type === 'Fuerza').length
+  const cardio = monthWorkouts.filter(workout => workout.type === 'Cardio').length
+  const distance = monthWorkouts.reduce((total, workout) => total + (workout.distanceKm ?? 0), 0)
+  const minutes = monthWorkouts.reduce((total, workout) => total + workout.durationMinutes, 0)
+
+  return [
+    item(`monthly-${monthId}-12`, 'Doce sesiones', 'Registra 12 sesiones durante este mes.', 'Mensual', '⚡', monthWorkouts.length, 12, 'sesiones', 300),
+    item(`monthly-${monthId}-20`, 'Veinte sesiones', 'Alcanza 20 sesiones antes de acabar el mes.', 'Mensual', '🚀', monthWorkouts.length, 20, 'sesiones', 500),
+    item(`monthly-${monthId}-strength`, 'Fuerza del mes', 'Completa 8 sesiones de fuerza este mes.', 'Mensual', '💪', strength, 8, 'sesiones', 300),
+    item(`monthly-${monthId}-cardio`, 'Cardio constante', 'Completa 8 sesiones de cardio este mes.', 'Mensual', '🏃', cardio, 8, 'sesiones', 300),
+    item(`monthly-${monthId}-variety`, 'Mes todoterreno', 'Entrena 4 tipos diferentes este mes.', 'Mensual', '🌈', types, 4, 'tipos', 350),
+    item(`monthly-${monthId}-distance`, 'Kilómetros del mes', 'Acumula 40 km en tus entrenamientos este mes.', 'Mensual', '🗺️', distance, 40, 'km', 350),
+    item(`monthly-${monthId}-minutes`, 'Doce horas activas', 'Entrena 720 minutos durante este mes.', 'Mensual', '⏱️', minutes, 720, 'min', 350),
   ]
 }
 

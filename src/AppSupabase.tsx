@@ -198,7 +198,7 @@ export default function App(){
       {view==='Entrenar'&&<Training onSave={logWorkout} workouts={mine}/>}
       {view==='Rutinas'&&<Routines profile={active}/>}
       {view==='Retos'&&<ChallengesProgress workouts={mine}/>}
-      {(view==='Duelo'||view==='Equipo')&&<TeamPanel profile={active} userId={session?.user.id??''}/>}
+      {(view==='Duelo'||view==='Equipo')&&<TeamPanel profile={active} userId={session?.user.id??''} mode={view==='Duelo'?'Duelo':'Equipo'}/>}
       {view==='Recompensas'&&<RewardsProgress workouts={mine} xp={active.xp}/>}
       {view==='Estadísticas'&&<Stats workouts={mine}/>}
       {view==='Calendario'&&<Calendar workouts={mine}/>}

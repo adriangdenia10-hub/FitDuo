@@ -686,6 +686,53 @@
   background: #251a3c !important;
 }
 
+.team-streak-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  margin-bottom: 16px;
+}
+
+.team-streak-icon {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 13px;
+  background: #fff1e8;
+  color: #e26922;
+}
+
+.team-streak-card h2 {
+  margin: 4px 0;
+}
+
+.team-streak-card p {
+  margin: 0;
+}
+
+.group-score-row {
+  margin-top: 12px;
+}
+
+.group-score-row > div:first-child {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 5px;
+  font-size: 12px;
+}
+
+.group-score-row strong {
+  white-space: nowrap;
+}
+
+:root[data-theme="dark"] .team-streak-icon {
+  background: #3a281c;
+  color: #ffad75;
+}
+
 :root[data-theme="dark"] .calendar-controls label {
   color: #a7b2c4;
 }
