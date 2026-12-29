@@ -189,7 +189,7 @@ export default function App(){
 
   return <div className="app-shell">
     {mobileMenuOpen&&<button type="button" className="mobile-overlay" aria-label="Cerrar menú" onClick={()=>setMobileMenuOpen(false)}/>}
-    <aside className={`sidebar${mobileMenuOpen?' mobile-open':''}`} aria-label="Navegación principal"><div className="brand-row"><div className="brand-mark">FD</div><b>FIT DUO</b></div>
+    <aside className={`sidebar${mobileMenuOpen?' mobile-open':''}`} aria-label="Navegación principal"><div className="brand-row"><div className="brand-mark"><img src={`${import.meta.env.BASE_URL}favicon.svg`} alt=""/></div><b>FIT DUO</b></div>
       <nav>{nav.map(([label,Icon])=><button key={label} className={`nav-item ${view===label?'active':''}`} onClick={()=>{setView(label);setMobileMenuOpen(false)}}><Icon size={20}/><span>{label}</span></button>)}</nav>
       <button className="profile-switcher" onClick={()=>{setView('Mi perfil');setMobileMenuOpen(false)}}><ProfileAvatar value={active.avatar} color={active.color} className="avatar"/><span><b>{active.name}</b><small>{active.level}</small></span></button>
     </aside>
