@@ -306,7 +306,7 @@ function makePeriodChallenges(candidates: PeriodChallengeCandidate[], prefix: st
     : Number(periodId.slice(0, 4)) * 12 + Number(periodId.slice(5, 7)) - 1
   const ranked = [...candidates].sort((a, b) => challengeHash(`${prefix}:${a.key}`) - challengeHash(`${prefix}:${b.key}`))
   const first = ((index * 3) % ranked.length + ranked.length) % ranked.length
-  const selected = [0, 1, 2].map(offset => ranked[(first + offset) % ranked.length])
+  const selected = [0, 1, 2, 3, 4].map(offset => ranked[(first + offset) % ranked.length])
   return selected.map(candidate => item(
     `${prefix}-${periodId}-${candidate.key}`,
     candidate.title,
