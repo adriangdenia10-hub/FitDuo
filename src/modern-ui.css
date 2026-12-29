@@ -1,0 +1,631 @@
+:root {
+  --ui-accent: #6951e8;
+  --ui-accent-strong: #5238d1;
+  --ui-accent-soft: #f0edff;
+  --ui-cyan: #3a9fe8;
+  --ui-green: #22a879;
+  --ui-orange: #ed8a43;
+  --ui-page: #f5f6fb;
+  --ui-surface: #ffffff;
+  --ui-surface-alt: #f8f9fd;
+  --ui-text: #20243a;
+  --ui-muted: #788096;
+  --ui-border: #e8eaf2;
+  --ui-shadow: 0 12px 32px rgba(37, 39, 78, .07);
+  --ui-shadow-hover: 0 18px 42px rgba(37, 39, 78, .12);
+  color-scheme: light;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+:root[data-theme="dark"] {
+  --ui-accent: #a293ff;
+  --ui-accent-strong: #8d7af5;
+  --ui-accent-soft: #292443;
+  --ui-cyan: #65baff;
+  --ui-green: #55d4a0;
+  --ui-orange: #ffad70;
+  --ui-page: #10111b;
+  --ui-surface: #1a1b29;
+  --ui-surface-alt: #202131;
+  --ui-text: #f3f2fb;
+  --ui-muted: #a5a6bb;
+  --ui-border: #303146;
+  --ui-shadow: 0 14px 36px rgba(0, 0, 0, .22);
+  --ui-shadow-hover: 0 20px 46px rgba(0, 0, 0, .32);
+  color-scheme: dark;
+}
+
+body {
+  background: radial-gradient(ellipse at 92% 0%, rgba(119, 96, 238, .075), transparent 34%), var(--ui-page) !important;
+  color: var(--ui-text);
+  font-family: inherit;
+}
+
+:root[data-theme="dark"] body {
+  background: radial-gradient(ellipse at 92% 0%, rgba(122, 102, 235, .12), transparent 35%), var(--ui-page) !important;
+}
+
+.app-shell,
+.main-content {
+  background: transparent !important;
+  color: var(--ui-text);
+}
+
+.sidebar {
+  background: color-mix(in srgb, var(--ui-surface) 92%, transparent) !important;
+  border-color: var(--ui-border) !important;
+  box-shadow: 8px 0 32px rgba(30, 34, 72, .045);
+  backdrop-filter: blur(18px);
+}
+
+:root[data-theme="dark"] .sidebar {
+  box-shadow: 8px 0 32px rgba(0, 0, 0, .12);
+}
+
+.brand-row > b,
+.logo,
+.page-heading h1,
+.card h1,
+.card h2,
+.card h3,
+.routine-card h2,
+.routine-card h3,
+.simple-hero h1 {
+  color: var(--ui-text) !important;
+  letter-spacing: -.035em;
+}
+
+.brand-mark,
+.logo-mark {
+  border-radius: 13px;
+  background: linear-gradient(145deg, #8268fa, #4c87ed) !important;
+  box-shadow: 0 9px 22px rgba(105, 81, 232, .24);
+}
+
+.nav-item {
+  min-height: 46px;
+  border-radius: 13px;
+  color: var(--ui-muted);
+  transition: color .18s ease, background .18s ease, transform .18s ease;
+}
+
+.nav-item:hover {
+  background: var(--ui-surface-alt) !important;
+  color: var(--ui-accent) !important;
+  transform: translateX(2px);
+}
+
+.nav-item.active {
+  background: linear-gradient(110deg, var(--ui-accent-soft), color-mix(in srgb, var(--ui-accent-soft) 42%, transparent)) !important;
+  color: var(--ui-accent) !important;
+  box-shadow: inset 3px 0 var(--ui-accent);
+}
+
+.profile-switcher {
+  background: var(--ui-surface-alt) !important;
+  border-color: var(--ui-border) !important;
+  border-radius: 16px;
+  color: var(--ui-text) !important;
+}
+
+.topbar {
+  background: color-mix(in srgb, var(--ui-page) 78%, transparent) !important;
+  border-color: var(--ui-border) !important;
+  backdrop-filter: blur(18px);
+}
+
+.sync-status {
+  color: var(--ui-muted);
+}
+
+.sync-status svg {
+  color: var(--ui-green) !important;
+}
+
+.icon-button,
+.top-avatar {
+  border-color: var(--ui-border) !important;
+  border-radius: 13px;
+  background: var(--ui-surface) !important;
+  color: var(--ui-muted) !important;
+  box-shadow: 0 3px 10px rgba(28, 33, 72, .035);
+  transition: transform .18s ease, color .18s ease, border-color .18s ease, box-shadow .18s ease;
+}
+
+.icon-button:hover {
+  border-color: color-mix(in srgb, var(--ui-accent) 42%, var(--ui-border)) !important;
+  color: var(--ui-accent) !important;
+  box-shadow: 0 6px 16px rgba(105, 81, 232, .12);
+  transform: translateY(-1px);
+}
+
+.page {
+  padding-top: 38px;
+}
+
+.page-heading {
+  margin-bottom: 26px;
+}
+
+.page-heading h1,
+.onboarding-card h1,
+.simple-hero h1 {
+  color: var(--ui-text) !important;
+  font-size: clamp(27px, 3vw, 36px);
+  font-weight: 780;
+  letter-spacing: -.045em;
+}
+
+.page-heading p,
+.page p,
+.card p,
+.routine-card > p,
+.simple-hero p {
+  color: var(--ui-muted);
+  line-height: 1.55;
+}
+
+.eyebrow {
+  color: var(--ui-accent) !important;
+  font-size: 10px;
+  letter-spacing: .16em;
+}
+
+.card,
+.routine-card,
+.challenge-card,
+.duel-card,
+.reward-card,
+.simple-hero,
+.onboarding-card {
+  border: 1px solid var(--ui-border) !important;
+  border-radius: 20px !important;
+  background: var(--ui-surface) !important;
+  box-shadow: var(--ui-shadow);
+  color: var(--ui-text) !important;
+  transition: box-shadow .2s ease, border-color .2s ease, transform .2s ease;
+}
+
+.card:hover,
+.routine-card:hover,
+.challenge-card:hover,
+.duel-card:hover,
+.reward-card:hover {
+  border-color: color-mix(in srgb, var(--ui-accent) 22%, var(--ui-border)) !important;
+  box-shadow: var(--ui-shadow-hover);
+  transform: translateY(-2px);
+}
+
+.level-card {
+  background: linear-gradient(145deg, var(--ui-surface), color-mix(in srgb, var(--ui-accent-soft) 32%, var(--ui-surface))) !important;
+}
+
+.level-top h2,
+.stat-card strong {
+  color: var(--ui-text) !important;
+}
+
+.level-top small,
+.stat-card small,
+.card-heading small,
+.section-heading span {
+  color: var(--ui-muted) !important;
+}
+
+.xp-row span:first-child,
+.routine-meta b {
+  color: var(--ui-accent) !important;
+}
+
+.progress,
+.challenge-progress {
+  background: color-mix(in srgb, var(--ui-accent) 12%, var(--ui-surface-alt)) !important;
+}
+
+.progress span,
+.challenge-progress span {
+  background: linear-gradient(90deg, var(--ui-accent), var(--ui-cyan)) !important;
+}
+
+.stat-icon {
+  border-radius: 14px;
+}
+
+.stat-icon.blue,
+.simple-icon,
+.history-icon {
+  background: var(--ui-accent-soft) !important;
+  color: var(--ui-accent) !important;
+}
+
+.stat-icon.orange {
+  background: color-mix(in srgb, var(--ui-orange) 15%, var(--ui-surface)) !important;
+  color: var(--ui-orange) !important;
+}
+
+.stat-icon.purple {
+  background: var(--ui-accent-soft) !important;
+  color: var(--ui-accent) !important;
+}
+
+.content-grid,
+.dashboard-grid,
+.training-layout,
+.routine-grid,
+.challenge-grid,
+.duel-grid,
+.rewards-grid,
+.stats-grid {
+  gap: 16px;
+}
+
+.team-card,
+.activity-card,
+.chart-card {
+  padding: 22px;
+}
+
+.team-card h2,
+.chart-card h2,
+.activity-card h2 {
+  color: var(--ui-text) !important;
+}
+
+.team-avatars .avatar {
+  border-color: var(--ui-surface) !important;
+  box-shadow: 0 3px 10px rgba(20, 23, 50, .13);
+}
+
+.primary-button,
+.secondary-button,
+.danger-button {
+  min-height: 44px;
+  border-radius: 13px !important;
+  font-weight: 760;
+  transition: transform .18s ease, box-shadow .18s ease, filter .18s ease;
+}
+
+.primary-button {
+  background: linear-gradient(125deg, #7459ef, #4e82e9) !important;
+  box-shadow: 0 8px 18px rgba(95, 78, 223, .2) !important;
+}
+
+.primary-button:hover:not(:disabled) {
+  box-shadow: 0 11px 22px rgba(95, 78, 223, .28) !important;
+  filter: saturate(1.08);
+  transform: translateY(-1px);
+}
+
+.secondary-button {
+  border: 1px solid color-mix(in srgb, var(--ui-accent) 18%, var(--ui-border)) !important;
+  background: var(--ui-accent-soft) !important;
+  color: var(--ui-accent) !important;
+}
+
+.secondary-button:hover:not(:disabled) {
+  filter: brightness(.97);
+  transform: translateY(-1px);
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: .58;
+}
+
+.form-card label,
+.routine-form label,
+.onboarding-card label {
+  color: var(--ui-muted) !important;
+}
+
+.form-card input,
+.form-card select,
+.form-card textarea,
+.routine-form input,
+.routine-form select,
+.routine-form textarea,
+.onboarding-card input,
+.onboarding-card select,
+.deletion-dialog input {
+  min-height: 44px;
+  border: 1px solid var(--ui-border) !important;
+  border-radius: 12px !important;
+  background: var(--ui-surface-alt) !important;
+  color: var(--ui-text) !important;
+  transition: border-color .18s ease, box-shadow .18s ease, background .18s ease;
+}
+
+.form-card input:focus,
+.form-card select:focus,
+.form-card textarea:focus,
+.routine-form input:focus,
+.routine-form select:focus,
+.routine-form textarea:focus,
+.onboarding-card input:focus,
+.onboarding-card select:focus {
+  border-color: var(--ui-accent) !important;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--ui-accent) 14%, transparent);
+  outline: 0;
+}
+
+.routine-toolbar button,
+.period-filter button,
+.chip {
+  border-color: var(--ui-border) !important;
+  border-radius: 999px !important;
+  background: var(--ui-surface) !important;
+  color: var(--ui-muted) !important;
+  transition: color .18s ease, background .18s ease, border-color .18s ease, transform .18s ease;
+}
+
+.routine-toolbar button:hover,
+.period-filter button:hover,
+.chip:hover {
+  border-color: color-mix(in srgb, var(--ui-accent) 40%, var(--ui-border)) !important;
+  color: var(--ui-accent) !important;
+}
+
+.routine-toolbar button.active,
+.period-filter button.active,
+.chip.selected {
+  border-color: var(--ui-accent) !important;
+  background: var(--ui-accent-soft) !important;
+  color: var(--ui-accent) !important;
+}
+
+.routine-card-head > span {
+  background: var(--ui-accent-soft) !important;
+  color: var(--ui-accent) !important;
+}
+
+.routine-meta,
+.exercise-row,
+.history-list > div,
+.history-row {
+  border-color: var(--ui-border) !important;
+}
+
+.routine-meta,
+.exercise-row,
+.history-row,
+.duel-bars div {
+  border-radius: 10px;
+  background: var(--ui-surface-alt);
+  color: var(--ui-muted);
+}
+
+.routine-meta b,
+.exercise-row b,
+.history-row b {
+  color: var(--ui-text);
+}
+
+.routine-card details,
+.routine-card summary {
+  color: var(--ui-muted);
+}
+
+.challenge-card,
+.duel-card,
+.reward-card {
+  padding: 19px;
+}
+
+.challenge-card h3,
+.duel-card h2,
+.reward-card h2 {
+  color: var(--ui-text) !important;
+  line-height: 1.35;
+}
+
+.challenge-head,
+.progress-card-top {
+  color: var(--ui-accent);
+}
+
+.progress-icon,
+.reward-icon {
+  border-radius: 15px;
+}
+
+.challenge-card p,
+.reward-card p,
+.progress-card-footer,
+.progress-category,
+.progress-xp {
+  color: var(--ui-muted) !important;
+}
+
+.progress-card.is-complete,
+.reward-card.unlocked {
+  border-color: color-mix(in srgb, var(--ui-green) 28%, var(--ui-border)) !important;
+}
+
+.reward-card.locked {
+  background: color-mix(in srgb, var(--ui-surface-alt) 70%, var(--ui-surface)) !important;
+}
+
+.group-score-row > div:first-child {
+  color: var(--ui-text);
+}
+
+.duel-card > strong {
+  color: var(--ui-accent) !important;
+}
+
+.calendar-month-card,
+.calendar-month-title,
+.calendar-mini-day,
+.calendar-day,
+.calendar-grid button {
+  border-color: var(--ui-border) !important;
+  color: var(--ui-muted) !important;
+}
+
+.calendar-month-card,
+.calendar-mini-day,
+.calendar-grid button {
+  background: var(--ui-surface) !important;
+}
+
+.calendar-grid button.today,
+.calendar-day.today,
+.calendar-mini-day.today {
+  background: var(--ui-accent-soft) !important;
+  color: var(--ui-accent) !important;
+}
+
+.calendar-grid button.has-workout,
+.calendar-day.has-workout,
+.calendar-mini-day.has-workout {
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ui-green) 58%, transparent);
+}
+
+.calendar-month-controls button,
+.calendar-controls button {
+  border-color: var(--ui-border);
+  border-radius: 11px;
+  background: var(--ui-surface);
+  color: var(--ui-text);
+}
+
+.recharts-cartesian-axis-tick-value {
+  fill: var(--ui-muted);
+}
+
+.recharts-cartesian-grid line {
+  stroke: var(--ui-border);
+}
+
+.recharts-tooltip-wrapper .recharts-default-tooltip {
+  border: 1px solid var(--ui-border) !important;
+  border-radius: 12px !important;
+  background: var(--ui-surface) !important;
+  box-shadow: var(--ui-shadow) !important;
+  color: var(--ui-text) !important;
+}
+
+.bottom-nav {
+  border-color: var(--ui-border) !important;
+  background: color-mix(in srgb, var(--ui-surface) 92%, transparent) !important;
+  box-shadow: 0 -8px 30px rgba(28, 33, 72, .07);
+  backdrop-filter: blur(18px);
+}
+
+.bottom-nav button {
+  border-radius: 12px;
+  color: var(--ui-muted) !important;
+  transition: color .18s ease, background .18s ease;
+}
+
+.bottom-nav button.active {
+  background: var(--ui-accent-soft) !important;
+  color: var(--ui-accent) !important;
+}
+
+.mobile-drawer,
+.profile-popover {
+  border: 1px solid var(--ui-border) !important;
+  border-radius: 20px !important;
+  background: var(--ui-surface) !important;
+  box-shadow: var(--ui-shadow-hover) !important;
+  color: var(--ui-text) !important;
+}
+
+.mobile-overlay {
+  background: rgba(15, 17, 34, .48) !important;
+  backdrop-filter: blur(4px);
+}
+
+.onboarding {
+  background: radial-gradient(ellipse at 80% 10%, rgba(117, 91, 231, .14), transparent 34%), var(--ui-page) !important;
+}
+
+.simple-hero {
+  padding: 48px 36px;
+}
+
+.simple-icon {
+  border-radius: 17px;
+}
+
+.confirmation-overlay {
+  backdrop-filter: blur(8px);
+}
+
+.deletion-dialog {
+  border: 1px solid var(--ui-border) !important;
+  border-radius: 22px !important;
+  background: var(--ui-surface) !important;
+  color: var(--ui-text) !important;
+  box-shadow: var(--ui-shadow-hover) !important;
+}
+
+:focus-visible {
+  outline-color: color-mix(in srgb, var(--ui-accent) 72%, white) !important;
+}
+
+@media (max-width: 900px) {
+  .page {
+    padding-top: 25px;
+  }
+
+  .card,
+  .routine-card,
+  .challenge-card,
+  .duel-card,
+  .reward-card {
+    border-radius: 17px !important;
+  }
+
+  .content-grid,
+  .dashboard-grid,
+  .training-layout,
+  .routine-grid,
+  .challenge-grid,
+  .duel-grid,
+  .rewards-grid,
+  .stats-grid {
+    gap: 12px;
+  }
+
+  .bottom-nav {
+    padding: 7px 8px max(7px, env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-width: 520px) {
+  .page {
+    padding-right: 14px;
+    padding-left: 14px;
+  }
+
+  .page-heading h1 {
+    font-size: 28px;
+  }
+
+  .team-card,
+  .activity-card,
+  .chart-card {
+    padding: 18px;
+  }
+
+  .card:hover,
+  .routine-card:hover,
+  .challenge-card:hover,
+  .duel-card:hover,
+  .reward-card:hover {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}

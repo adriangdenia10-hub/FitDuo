@@ -15,6 +15,7 @@ import { isSupabaseConfigured, supabase } from './supabase'
 import './fitduo.css'
 import './theme.css'
 import './responsive.css'
+import './modern-ui.css'
 
 const LOGIN_ATTEMPT_LIMIT=3
 const LOGIN_WINDOW_MS=15*60*1000
