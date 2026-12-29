@@ -370,7 +370,6 @@ function DashboardTeamSummary({userId}:{userId:string}){
   },[userId])
 
   return <section className="card team-card" style={{overflow:'hidden',position:'relative'}}>
-    <div style={{position:'absolute',right:-25,top:-36,width:120,height:120,borderRadius:'50%',background:'linear-gradient(135deg,rgba(124,83,214,.14),rgba(67,112,235,.04))'}}/>
     <div style={{position:'relative',display:'flex',justifyContent:'space-between',alignItems:'flex-start',gap:12}}>
       <div><small style={{letterSpacing:'.12em',fontWeight:800,color:'#7653c8'}}>FIT DUO</small><h2 style={{margin:'4px 0 0'}}>Progresáis juntos</h2></div>
       <div aria-label={`${summary?.streak??0} semanas de racha conjunta`} style={{display:'flex',alignItems:'center',gap:6,borderRadius:999,padding:'7px 10px',background:'rgba(255,132,66,.12)',color:'#dc6a2c',fontWeight:800,whiteSpace:'nowrap'}}><Flame size={17}/><span>{summary?.streak??0} sem.</span></div>
