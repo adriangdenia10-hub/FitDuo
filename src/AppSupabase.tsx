@@ -194,7 +194,7 @@ export default function App(){
       <button className="profile-switcher" onClick={()=>{setView('Mi perfil');setMobileMenuOpen(false)}}><ProfileAvatar value={active.avatar} color={active.color} className="avatar"/><span><b>{active.name}</b><small>{active.level}</small></span></button>
     </aside>
     <main className="main-content"><header className="topbar"><button type="button" className="icon-button mobile-menu-toggle" aria-label="Abrir menú" aria-expanded={mobileMenuOpen} onClick={()=>setMobileMenuOpen(open=>!open)}><Menu size={19}/></button><div className="sync-status"><ShieldCheck size={16}/><span>{syncMessage}</span></div><button className="icon-button" aria-label="Cambiar tema" onClick={()=>setDark(!dark)}><Moon size={19}/></button></header>
-      {view==='Inicio'&&<Dashboard profile={active} workouts={mine}/>}
+      {view==='Inicio'&&<Dashboard profile={active} workouts={mine} userId={session?.user.id??''}/>}
       {view==='Entrenar'&&<Training onSave={logWorkout} workouts={mine}/>}
       {view==='Rutinas'&&<Routines profile={active}/>}
       {view==='Retos'&&<ChallengesProgress workouts={mine} profile={active}/>}
@@ -340,7 +340,53 @@ function getMonthlyWeeklyActivity(workouts: Workout[], now: Date) {
   return data
 }
 
-function Dashboard({profile,workouts}:{profile:Profile;workouts:Workout[]}){
+function DashboardTeamSummary({userId}:{userId:string}){
+  const [summary,setSummary]=useState<{name:string;members:{profile_id:string;name:string;avatar:string}[];streak:number}|null>(null)
+  const [loading,setLoading]=useState(true)
+  useEffect(()=>{
+    let cancelled=false
+    async function load(){
+      if(!supabase||!userId){if(!cancelled)setLoading(false);return}
+      const membership=await supabase.from('fitduo_members').select('group_id').eq('user_id',userId).limit(1)
+      if(membership.error){if(!cancelled)setLoading(false);return}
+      const groupId=membership.data?.[0]?.group_id
+      if(!groupId){if(!cancelled){setSummary(null);setLoading(false)}return}
+      const [groupResult,membersResult,streakResult]=await Promise.all([
+        supabase.from('fitduo_groups').select('name').eq('id',groupId).single(),
+        supabase.rpc('get_group_progress',{p_group_id:groupId}),
+        supabase.rpc('get_fitduo_team_streak',{p_group_id:groupId}),
+      ])
+      if(cancelled)return
+      if(groupResult.error||membersResult.error||streakResult.error){setLoading(false);return}
+      setSummary({
+        name:groupResult.data.name,
+        members:(membersResult.data??[]).map((member:{profile_id:string;name:string;avatar:string})=>member),
+        streak:Number(streakResult.data??0),
+      })
+      setLoading(false)
+    }
+    void load()
+    return()=>{cancelled=true}
+  },[userId])
+
+  return <section className="card team-card" style={{overflow:'hidden',position:'relative'}}>
+    <div style={{position:'absolute',right:-25,top:-36,width:120,height:120,borderRadius:'50%',background:'linear-gradient(135deg,rgba(124,83,214,.14),rgba(67,112,235,.04))'}}/>
+    <div style={{position:'relative',display:'flex',justifyContent:'space-between',alignItems:'flex-start',gap:12}}>
+      <div><small style={{letterSpacing:'.12em',fontWeight:800,color:'#7653c8'}}>FIT DUO</small><h2 style={{margin:'4px 0 0'}}>Progresáis juntos</h2></div>
+      <div aria-label={`${summary?.streak??0} semanas de racha conjunta`} style={{display:'flex',alignItems:'center',gap:6,borderRadius:999,padding:'7px 10px',background:'rgba(255,132,66,.12)',color:'#dc6a2c',fontWeight:800,whiteSpace:'nowrap'}}><Flame size={17}/><span>{summary?.streak??0} sem.</span></div>
+    </div>
+    {loading?<p style={{margin:'18px 0 0'}}>Cargando equipo…</p>:summary?<>
+      <p style={{margin:'14px 0 8px',fontSize:12}}>Equipo</p>
+      <strong style={{fontSize:18}}>{summary.name}</strong>
+      <div style={{display:'flex',flexWrap:'wrap',gap:8,marginTop:14}}>
+        {summary.members.map(member=><div key={member.profile_id} style={{display:'flex',alignItems:'center',gap:8,borderRadius:14,padding:'7px 10px 7px 7px',background:'rgba(115,128,160,.08)'}}><ProfileAvatar value={member.avatar} className="avatar"/><span style={{fontSize:12,fontWeight:700}}>{member.name}</span></div>)}
+      </div>
+      <p style={{margin:'12px 0 0',fontSize:12}}>Racha conjunta: <strong>{summary.streak} {summary.streak===1?'semana':'semanas'}</strong></p>
+    </>:<div style={{marginTop:14}}><strong>Aún no tienes equipo</strong><p style={{margin:'5px 0 0'}}>Crea un equipo o únete desde la pestaña Equipo para progresar juntos.</p></div>}
+  </section>
+}
+
+function Dashboard({profile,workouts,userId}:{profile:Profile;workouts:Workout[];userId:string}){
   const now = new Date()
   const weekStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()))
   weekStart.setUTCDate(weekStart.getUTCDate() - ((weekStart.getUTCDay() + 6) % 7))
@@ -358,7 +404,7 @@ function Dashboard({profile,workouts}:{profile:Profile;workouts:Workout[]}){
       <section className="card stat-card"><small>Racha semanal</small><strong>{getWeeklyStreak(workouts)}</strong><p>semanas consecutivas con entrenamiento</p></section>
       <section className="card stat-card"><small>Último logro</small><strong>{latestAchievement?.title??'Aún no hay logros'}</strong><p>{latestAchievement?`+${latestAchievement.rewardXp} XP · ${latestAchievement.category}`:'Completa entrenamientos para desbloquear recompensas'}</p></section>
     </div>
-    <div className="content-grid"><section className="card chart-card"><h2>Actividad mensual · sesiones por semana</h2><ResponsiveContainer width="100%" height={220}><BarChart data={data}><CartesianGrid strokeDasharray="3 3" vertical={false}/><XAxis dataKey="week"/><YAxis allowDecimals={false}/><Tooltip/><Bar dataKey="sesiones" fill="#2563eb" radius={[6,6,0,0]}/></BarChart></ResponsiveContainer></section><section className="card team-card"><small>FIT DUO</small><h2>Progresáis juntos</h2><p>{profile.name}, tu progreso personal suma al equipo.</p></section></div>
+    <div className="content-grid"><section className="card chart-card"><h2>Actividad mensual · sesiones por semana</h2><ResponsiveContainer width="100%" height={220}><BarChart data={data}><CartesianGrid strokeDasharray="3 3" vertical={false}/><XAxis dataKey="week"/><YAxis allowDecimals={false}/><Tooltip/><Bar dataKey="sesiones" fill="#2563eb" radius={[6,6,0,0]}/></BarChart></ResponsiveContainer></section><DashboardTeamSummary userId={userId}/></div>
   </div>
 }
 
