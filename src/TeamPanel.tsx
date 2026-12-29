@@ -267,7 +267,7 @@ export default function TeamPanel({ profile, userId, mode }: { profile: Profile;
                   : `${top.member.name} te va ganando por ${formatMetric(top.value-(second?.value??0))} ${challenge.unit}. ¡Aún puedes remontar!`
             const maxValue=Math.max(1,...ranking.map(item=>item.value))
             return <article className="challenge-card" key={challenge.id}>
-              <div className="challenge-head"><Flame size={18}/><span>Reto que cambia cada {challengePeriod === 'Semanal' ? 'semana' : 'mes'}</span></div>
+              <div className="challenge-head"><Flame size={18}/><span>Competitivo</span></div>
               <h3>{challenge.title}</h3>
               {ranking.map(({member,value})=><div className="group-score-row" key={member.profile_id}><div><span>{member.name}</span><strong>{formatMetric(value)} {challenge.unit}</strong></div><div className="challenge-progress"><span style={{width:`${value/maxValue*100}%`}}/></div></div>)}
               <p>{message}</p>

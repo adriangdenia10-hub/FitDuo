@@ -49,3 +49,25 @@
   border-color: rgba(162, 147, 255, .48) !important;
   color: #a293ff !important;
 }
+
+.nav-item.active {
+  background: linear-gradient(110deg, #f0edff, rgba(240, 237, 255, .42)) !important;
+  box-shadow: inset 3px 0 #6951e8;
+  color: #6951e8 !important;
+}
+
+:root[data-theme="dark"] .nav-item.active {
+  background: linear-gradient(110deg, #292443, rgba(41, 36, 67, .42)) !important;
+  box-shadow: inset 3px 0 #a293ff;
+  color: #a293ff !important;
+}
+
+.bottom-nav button.active {
+  background: #f0edff !important;
+  color: #6951e8 !important;
+}
+
+:root[data-theme="dark"] .bottom-nav button.active {
+  background: #292443 !important;
+  color: #a293ff !important;
+}
